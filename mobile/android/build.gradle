@@ -1,0 +1,41 @@
+// Top-level build file
+buildscript {
+    ext {
+        buildToolsVersion = "34.0.0"
+        // Android 6.0+ floor (API 23). react-native-webrtc honors this value via
+        // safeExtGet and its jitsi webrtc AAR supports API 16+, so lowering to 23 is safe.
+        minSdkVersion = 23
+        compileSdkVersion = 34
+        targetSdkVersion = 34
+        ndkVersion = "25.1.8937393"
+        kotlinVersion = "1.8.0"
+        // react-native-video's default media3Version (1.8.0) requires compileSdk 35,
+        // but this project (RN 0.73 / AGP 8.1.1) is capped at compileSdk 34. Pin a
+        // media3 version that targets SDK 34 so the now-autolinked video module builds.
+        media3Version = "1.4.1"
+        // DASH lets the player use the backend adaptive manifest (HD video +
+        // separate AAC audio), matching the web player. Progressive remains the
+        // fallback when the manifest is rejected.
+        useExoplayerDash = true
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle")
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+        classpath("com.google.gms:google-services:4.4.2")
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
+
+allprojects {
+    repositories {
+        mavenCentral()
+        google()
+        maven { url("https://www.jitpack.io") }
+    }
+}

@@ -1,0 +1,109 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+/**
+ * Autolinking.
+ *
+ * Registers every RN native module under node_modules (document-picker, view-shot,
+ * react-native-video, rn-fetch-blob, firebase, …) and generates the PackageList that
+ * MainApplication loads. Without this call the built PackageList was stale and several
+ * native modules were never registered, causing "native module is undefined" at runtime.
+ */
+apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)
+
+/**
+ * Firebase Cloud Messaging.
+ *
+ * google-services.json comes from the user's Firebase project. It contains the API keys and
+ * app credentials for THIS project only. Starting a chat app without Firebase configured
+ * would silently ship a build with broken notifications, so instead of conditionally
+ * skipping Firebase, fail the build with a clear message when the file is missing.
+ */
+if (!file('google-services.json').exists()) {
+    throw new GradleException(
+        'google-services.json is missing from mobile/android/app/. ' +
+        'Download it from Firebase Console (Project settings -> Your apps -> Tojey -> ' +
+        'google-services.json) before building, otherwise the APK would be built WITHOUT ' +
+        'Firebase/FCM configuration.'
+    )
+}
+apply plugin: 'com.google.gms.google-services'
+
+/**
+ * React Native Gradle Plugin (RN 0.73)
+ */
+react {
+    jsRootDir = file("../../")
+    reactNativeDir = rootProject.file("../node_modules/react-native/")
+    codegenDir = rootProject.file("../node_modules/@react-native/codegen/")
+    cliFile = file("../node_modules/react-native/cli.js")
+    debuggableVariants = ["debug"]
+    newArchEnabled = project.findProperty("newArchEnabled") == "true"
+    hermesEnabled = project.findProperty("hermesEnabled")?.toBoolean() ?: true
+}
+
+def enableProguardInReleaseBuilds = false
+def jscFlavor = 'org.webkit:android-jsc:+'
+
+android {
+    ndkVersion rootProject.ext.ndkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    compileSdk rootProject.ext.compileSdkVersion
+
+    namespace "com.tojey"
+    defaultConfig {
+        applicationId "com.tojey"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 50
+        versionName "1.28.2"
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        release {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled enableProguardInReleaseBuilds
+            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+dependencies {
+    // react-native-webrtc's optional USB-camera module (libausbc) is not published
+    // on any reachable repo; we only ever use the built-in camera, so drop it.
+    configurations.all {
+        exclude group: 'com.github.jiangdongguo.AndroidUSBCamera', module: 'libausbc'
+    }
+    implementation(project(":react-native-async-storage_async-storage"))
+    implementation(project(":react-native-clipboard_clipboard"))
+    implementation(project(":react-native-permissions"))
+    implementation(project(":react-native-vector-icons"))
+    implementation(project(":react-native-image-picker"))
+    implementation(project(":rn-fetch-blob"))
+    implementation("com.facebook.react:react-android")
+
+    if (hermesEnabled.toBoolean()) {
+        implementation("com.facebook.react:hermes-android")
+    } else {
+        implementation jscFlavor
+    }
+}

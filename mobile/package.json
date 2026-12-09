@@ -1,0 +1,42 @@
+{
+  "name": "Tojey",
+  "version": "1.21.3",
+  "private": true,
+  "scripts": {
+    "android": "react-native run-android",
+    "start": "react-native start",
+    "build:apk": "cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@notifee/react-native": "^8.0.0",
+    "@react-native-async-storage/async-storage": "2.1.0",
+    "@react-native-clipboard/clipboard": "^1.14.0",
+    "@react-native-firebase/app": "^19.3.0",
+    "@react-native-firebase/messaging": "^19.3.0",
+    "react": "18.2.0",
+    "react-native": "0.73.11",
+    "react-native-audio-recorder-player": "^3.6.14",
+    "react-native-document-picker": "^9.3.1",
+    "react-native-image-picker": "^7.1.2",
+    "react-native-permissions": "^5.6.1",
+    "react-native-svg": "^15.6.0",
+    "react-native-vector-icons": "^10.3.0",
+    "react-native-video": "^6.19.2",
+    "react-native-view-shot": "^3.8.0",
+    "react-native-webrtc": "^118.0.3",
+    "react-native-webview": "^14.0.1",
+    "rn-fetch-blob": "^0.12.0",
+    "socket.io-client": "4.8.1"
+  },
+  "devDependencies": {
+    "@babel/cli": "^7.29.7",
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.3",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "12.3.6",
+    "@react-native-community/cli-platform-android": "12.3.6",
+    "@react-native/babel-preset": "0.73.11",
+    "@react-native/metro-config": "0.73.5",
+    "@react-native/typescript-config": "0.73.0"
+  }
+}
