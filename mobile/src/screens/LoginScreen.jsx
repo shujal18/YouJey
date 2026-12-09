@@ -43,7 +43,7 @@ export default function LoginScreen({ onLogin }) {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={[styles.logo, { backgroundColor: theme.primary }]}>
-            <Icon name="chatbubbles" size={40} color="#fff" />
+            <Icon name="play-circle" size={40} color="#fff" />
           </View>
           <Text style={[styles.appName, { color: theme.primaryDeep }]}>YouJey</Text>
           <Text style={[styles.tagline, { color: theme.textSecondary }]}>YouTube videos, Shorts & downloads</Text>
@@ -54,7 +54,7 @@ export default function LoginScreen({ onLogin }) {
           <TextInput
             value={username}
             onChangeText={setUsername}
-            placeholder="Private username"
+            placeholder="Username"
             placeholderTextColor={theme.textSecondary}
             style={[styles.input, { backgroundColor: theme.inputBg, color: theme.text }]}
             autoCapitalize="none"
@@ -90,7 +90,7 @@ export default function LoginScreen({ onLogin }) {
           </TouchableOpacity>
 
           <Text style={[styles.hint, { color: theme.textSecondary }]}>
-            This is a private chat. Only invited users can connect.
+            Sign in to browse YouTube videos, Shorts and downloads.
           </Text>
         </View>
       </ScrollView>

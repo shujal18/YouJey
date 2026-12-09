@@ -1,26 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import {
-  View, Text, TouchableOpacity, Switch, ScrollView, StyleSheet, Image, TextInput,
+  View, Text, TouchableOpacity, Switch, ScrollView, StyleSheet, Image,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { launchImageLibrary } from 'react-native-image-picker';
 import { useTheme } from '../theme/ThemeContext';
 import { Icon } from '../components/AppIcon';
 import { SERVER_URL, absUrl } from '../config';
 import { ensureMediaPermission } from '../services/permissions';
-import RNFetchBlob from 'rn-fetchBlob';
+import RNFetchBlob from 'rn-fetch-blob';
 
 export default function SettingsScreen({ user, token, onBack, onLogout, setUser, appLockEnabled, appLockPIN, onAppLockChange, onOpenBatteryGuide }) {
   const { theme, mode, setMode } = useTheme();
-  const [readReceipts, setReadReceipts] = useState(true);
   const [saving, setSaving] = useState(false);
   const [appLockPINEntry, setAppLockPINEntry] = useState('');
   const [confirmingPIN, setConfirmingPIN] = useState(false);
-  const [nudgeVib, setNudgeVib] = useState(false);
-  const [enterSend, setEnterSend] = useState(false);
-
-  useEffect(() => {
-    // No chat head or nudge setup needed for YouJey
-    return undefined;
-  }, []);
 
   const profilePic = user.profilePic || '';
 
@@ -154,7 +148,7 @@ export default function SettingsScreen({ user, token, onBack, onLogout, setUser,
                 <Image source={{ uri: absUrl(profilePic) }} style={styles.avatarImg} />
               ) : (
                 <Text style={styles.avatarText}>{user.displayName[0].toUpperCase()}</Text>
-              )
+              )}
             </View>
             <View style={[styles.cameraBadge, { backgroundColor: theme.primaryDeep }]}>
               <Icon name="camera" size={14} color="#fff" />
@@ -163,11 +157,9 @@ export default function SettingsScreen({ user, token, onBack, onLogout, setUser,
           <View style={{ alignItems: 'center', marginTop: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text style={[styles.profileName, { color: theme.text }]}>{user.displayName}</Text>
-              <View style={[styles.onlineDot, { backgroundColor: theme.online }]} />
             </View>
             <View style={styles.userHandle}>
-              <Text style={{ color: theme.online, fontSize: 13, fontWeight: '600' }}>online</Text>
-              <Text style={{ color: theme.textSecondary, fontSize: 13 }}> · @{user.username}</Text>
+              <Text style={{ color: theme.textSecondary, fontSize: 13 }}>@{user.username}</Text>
             </View>
             <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 8, textAlign: 'center' }}>
               {user.bio || 'Tap the camera icon above to set your profile picture'}
@@ -204,12 +196,6 @@ export default function SettingsScreen({ user, token, onBack, onLogout, setUser,
             </TouchableOpacity>
           ))}
         </View>
-      </Section>
-
-      <Section title="Privacy" theme={theme}>
-        <SettingRow label="Read receipts" icon="eye-outline" theme={theme}>
-          <Switch value={readReceipts} onValueChange={setReadReceipts} trackColor={{ true: theme.primary }} />
-        </SettingRow>
       </Section>
 
       <Section title="Notifications" theme={theme}>
@@ -346,9 +332,6 @@ const styles = StyleSheet.create({
   rowLabel: { flex: 1, fontSize: 14 },
   helperText: { fontSize: 12, lineHeight: 17, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },
   themeRow: { flexDirection: 'row', gap: 8, padding: 14, borderBottomWidth: 1 },
-  chatColorRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', padding: 14, gap: 14 },
-  chatColorItem: { alignItems: 'center', width: 56, borderWidth: 2, borderRadius: 12, paddingVertical: 8 },
-  chatColorCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   themeBtn: {
     flex: 1, paddingVertical: 10, borderRadius: 12,
     alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6,

@@ -7,7 +7,7 @@
  *   - FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY : individual fields
  *
  * If no credentials are configured the module stays disabled and every send returns a
- * non-fatal result - the rest of the server keeps working (Socket.IO delivery unaffected).
+ * non-fatal result - the rest of the server keeps working.
  */
 let admin = null;
 let messaging = null;
@@ -110,7 +110,7 @@ async function sendPush({ tokens, notification, data }) {
         ...(notification
           ? {
               notification: {
-                channelId: 'youjey-messages',
+                channelId: 'youjey-notifications',
                 sound: 'default',
                 priority: 'high',
                 defaultVibrateTimings: true,
@@ -125,7 +125,7 @@ async function sendPush({ tokens, notification, data }) {
                 // (that is an iOS APNS concept). Sending it makes FCM reject the whole
                 // message with messaging/invalid-argument and drops the notification.
                 // Message-category behavior for DND comes from the HIGH-importance
-                // 'youjey-messages' channel, which the app creates natively.
+                // 'youjey-notifications' channel, which the app creates natively.
               },
             }
           : {}),

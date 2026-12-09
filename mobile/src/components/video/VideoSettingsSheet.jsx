@@ -375,7 +375,7 @@ export default function VideoSettingsSheet({
                   );
                 })}
                 {activeRow.disabled ? (
-                  <Text style={styles.note}>The host controls this setting during Watch Together.</Text>
+                  <Text style={styles.note}>This quality is fixed for the current video.</Text>
                 ) : null}
               </>
             ) : (

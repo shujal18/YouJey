@@ -62,6 +62,7 @@ const THEME_KEY = '@youjey_theme';
 
 export function ThemeProvider({ children }) {
   const [mode, setMode] = useState('dark');
+  const [booted, setBooted] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -70,6 +71,8 @@ export function ThemeProvider({ children }) {
         if (savedMode) setMode(savedMode);
       } catch (e) {
         console.warn('theme load failed', e);
+      } finally {
+        setBooted(true);
       }
     })();
   }, []);
@@ -91,8 +94,8 @@ export function ThemeProvider({ children }) {
   }, [mode]);
 
   const value = useMemo(() => ({
-    theme, mode, setMode: changeMode,
-  }), [theme, mode, changeMode]);
+    theme, mode, setMode: changeMode, booted,
+  }), [theme, mode, changeMode, booted]);
 
   return (
     <ThemeContext.Provider value={value}>

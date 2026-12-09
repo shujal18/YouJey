@@ -2,12 +2,11 @@
   "name": "youjey",
   "version": "1.0.0",
   "private": true,
-  "description": "YouJey — YouTube video app (web + Android)",
+  "description": "YouJey \u2014 YouTube video app (web + Android)",
   "engines": {
     "node": "18"
   },
   "scripts": {
-    "postinstall": "node scripts/patch-react-native-webrtc-fps.js && npm --prefix frontend install && npm --prefix frontend run build",
     "install:all": "npm install && npm --prefix backend install",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",

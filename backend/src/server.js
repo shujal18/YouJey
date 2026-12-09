@@ -2,58 +2,21 @@ require('dotenv').config();
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
-const { Server } = require('socket.io');
-const { initDB, pool } = require('./db');
-const { signToken, verifyToken, authMiddleware } = require('./auth');
-const { sendPush, deactivateTokens, fcmEnabled } = require('./fcm');
+const { authenticate, signToken, verifyToken, authMiddleware } = require('./auth');
+const { pool, initDB } = require('./db');
+const { fcmEnabled } = require('./fcm');
 const shortsFeed = require('./shortsFeed');
-const { attachWatchTogether } = require('./watchtogether');
 const path = require('path');
 const crypto = require('crypto');
+const { v4: uuidv4 } = require('uuid');
+const { upload } = require('./media');
 const { readFileSync } = require('fs');
-
-// Minimal in-memory rate limiter for the notification endpoint (single Render instance).
-const sendBucket = new Map();
-function rateLimited(userId) {
-  const now = Date.now();
-  const windowMs = 30000;
-  const max = 10;
-  const b = sendBucket.get(userId);
-  if (!b || now - b.start >= windowMs) {
-    sendBucket.set(userId, { start: now, count: 1 });
-    return false;
-  }
-  b.count += 1;
-  return b.count > max;
-}
-
-// Show only the start and end of a token so logs stay debuggable without leaking FCM tokens.
-function maskToken(t) {
-  if (!t) return '';
-  if (t.length <= 12) return '***';
-  return `${t.slice(0, 8)}…${t.slice(-4)}`;
-}
 
 const app = express();
 const server = http.createServer(app);
 
 app.use(cors());
 app.use(express.json());
-
-// Minimal in-memory rate limiter for the notification endpoint (single Render instance).
-const sendBucket = new Map();
-function rateLimited(userId) {
-  const now = Date.now();
-  const windowMs = 30000;
-  const max = 10;
-  const b = sendBucket.get(userId);
-  if (!b || now - b.start >= windowMs) {
-    sendBucket.set(userId, { start: now, count: 1 });
-    return false;
-  }
-  b.count += 1;
-  return b.count > max;
-}
 
 const FRONTEND_DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
 const fs = require('fs');
@@ -869,6 +832,64 @@ function logFcmStartupStatus() {
   }
 }
 
+async function lookupUserId(username) {
+  const r = await pool.query('SELECT id FROM users WHERE username = $1', [username]);
+  return r.rows[0] ? r.rows[0].id : null;
+}
+
+// Register (or refresh) the FCM push token for this device. Called by the
+// Android app and the web client after login; without it push jobs cannot be
+// delivered. Safe to call repeatedly (token is unique).
+app.post('/api/devices/token', authMiddleware, async (req, res) => {
+  try {
+    const { token, platform, deviceId } = req.body || {};
+    if (!token || typeof token !== 'string') {
+      return res.status(400).json({ error: 'token required' });
+    }
+    const userId = await lookupUserId(req.user.username);
+    if (!userId) return res.status(401).json({ error: 'Account not provisioned' });
+    await pool.query(
+      `INSERT INTO device_tokens (user_id, fcm_token, platform, device_id, is_active, updated_at)
+       VALUES ($1, $2, $3, $4, TRUE, NOW())
+       ON CONFLICT (fcm_token) DO UPDATE
+         SET user_id = EXCLUDED.user_id,
+             platform = EXCLUDED.platform,
+             device_id = EXCLUDED.device_id,
+             is_active = TRUE,
+             updated_at = NOW()`,
+      [userId, token, platform || 'android', deviceId || null]
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('devices:token error', e.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Unregister this device's push token (logout / uninstall).
+app.post('/api/devices/token/deactivate', authMiddleware, async (req, res) => {
+  try {
+    const { token, deviceId } = req.body || {};
+    const userId = await lookupUserId(req.user.username);
+    if (!userId) return res.status(401).json({ error: 'Account not provisioned' });
+    if (token) {
+      await pool.query(
+        'UPDATE device_tokens SET is_active = FALSE, updated_at = NOW() WHERE fcm_token = $1 AND user_id = $2',
+        [token, userId]
+      );
+    } else if (deviceId) {
+      await pool.query(
+        'UPDATE device_tokens SET is_active = FALSE, updated_at = NOW() WHERE device_id = $1 AND user_id = $2',
+        [deviceId, userId]
+      );
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('devices:token:deactivate error', e.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // Login endpoint
 app.post('/api/login', async (req, res) => {
   const { username, password } = req.body;
@@ -893,14 +914,90 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// YouJey specific: simplified users endpoint - removed contact/presence data
-// that is no longer relevant for the video application.
+// Current user's profile (used to refresh bio / avatar after login).
 app.get('/api/user', authMiddleware, async (req, res) => {
   try {
-    const user = req.user;
-    res.json({ id: user.id, username: user.username, displayName: user.displayName });
+    const r = await pool.query(
+      'SELECT id, username, display_name, bio, profile_pic_url FROM users WHERE username = $1',
+      [req.user.username]
+    );
+    const u = r.rows[0];
+    if (!u) return res.status(401).json({ error: 'Account not provisioned' });
+    res.json({
+      id: u.id,
+      username: u.username,
+      displayName: u.display_name,
+      bio: u.bio,
+      profilePic: u.profile_pic_url,
+    });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    console.error('user error', e.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Upload a profile picture (or any user attachment). Bytes live in Postgres
+// (stored_media) so no external object store is needed; the returned URL is a
+// stable, unguessable /api/media/<uuid> path.
+app.post('/api/upload', authMiddleware, upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'file required' });
+    const ext = path.extname(req.file.originalname || '').slice(0, 10);
+    const filename = `${uuidv4()}${ext}`;
+    await pool.query(
+      'INSERT INTO stored_media (filename, mimetype, size, data) VALUES ($1, $2, $3, $4)',
+      [filename, req.file.mimetype || 'application/octet-stream', req.file.size, req.file.buffer]
+    );
+    res.json({ url: `/api/media/${filename}` });
+  } catch (e) {
+    console.error('upload error', e.message);
+    res.status(500).json({ error: 'Upload failed' });
+  }
+});
+
+// Serve an uploaded file. Filenames are random UUIDs, so this is safe to expose
+// without a bearer token (browsers cannot attach auth headers to <img> tags).
+app.get('/api/media/:filename', async (req, res) => {
+  try {
+    const filename = String(req.params.filename || '');
+    if (!/^[a-zA-Z0-9._-]{1,120}$/.test(filename)) {
+      return res.status(400).json({ error: 'Invalid filename' });
+    }
+    const r = await pool.query('SELECT mimetype, data FROM stored_media WHERE filename = $1', [filename]);
+    if (!r.rows[0]) return res.status(404).json({ error: 'Not found' });
+    res.set('Content-Type', r.rows[0].mimetype);
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(r.rows[0].data);
+  } catch (e) {
+    console.error('media error', e.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Update the signed-in user's profile.
+app.put('/api/profile', authMiddleware, async (req, res) => {
+  try {
+    const userId = await lookupUserId(req.user.username);
+    if (!userId) return res.status(401).json({ error: 'Account not provisioned' });
+    const { displayName, bio, profilePic } = req.body || {};
+    const sets = [];
+    const vals = [];
+    let i = 1;
+    if (typeof profilePic === 'string') { sets.push(`profile_pic_url = $${i++}`); vals.push(profilePic.slice(0, 2000)); }
+    if (typeof displayName === 'string' && displayName.trim()) { sets.push(`display_name = $${i++}`); vals.push(displayName.trim().slice(0, 100)); }
+    if (typeof bio === 'string') { sets.push(`bio = $${i++}`); vals.push(bio.slice(0, 500)); }
+    if (!sets.length) return res.status(400).json({ error: 'Nothing to update' });
+    vals.push(userId);
+    const r = await pool.query(
+      `UPDATE users SET ${sets.join(', ')} WHERE id = $${i}
+       RETURNING id, username, display_name, bio, profile_pic_url`,
+      vals
+    );
+    const u = r.rows[0];
+    res.json({ user: { id: u.id, username: u.username, displayName: u.display_name, bio: u.bio, profilePic: u.profile_pic_url } });
+  } catch (e) {
+    console.error('profile error', e.message);
+    res.status(500).json({ error: 'Server error' });
   }
 });
 
@@ -974,141 +1071,6 @@ app.get('/api/youtube/categories', authMiddleware, async (req, res) => {
     res.status(500).json({ error: 'Server error' });
   }
 });
-
-// ---------------------------------------------------------------------------
-// Regular-length "YouTube" feed (Home grid). Same Data-API plumbing, different
-// duration band so Shorts don't leak into the video grid. Kept separate from the
-// shorts feed to avoid touching its heavily tuned cache/failed-video machinery.
-// ---------------------------------------------------------------------------
-const VIDEO_CATEGORIES = {
-  trending: { query: 'trending now', label: 'Trending' },
-  music: { query: 'popular music videos', label: 'Music' },
-  comedy: { query: 'funny comedy clips', label: 'Comedy' },
-  gaming: { query: 'gaming videos', label: 'Gaming' },
-  tech: { query: 'tech reviews', label: 'Tech' },
-  news: { query: 'tech news', label: 'News' },
-};
-
-const VIDEO_MIN_SECONDS = 120; // exclude Shorts-style clips from the grid
-const VIDEO_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
-
-const videoMemoryCache = new Map();
-
-function getVideoCacheEntry(category) {
-  const entry = videoMemoryCache.get(category);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    videoMemoryCache.delete(category);
-    return null;
-  }
-  return entry;
-}
-
-function setVideoCacheEntry(category, videos, nextPageToken) {
-  videoMemoryCache.set(category, {
-    items: videos,
-    nextPageToken: nextPageToken || null,
-    expiresAt: Date.now() + VIDEO_CACHE_TTL_MS,
-  });
-  if (videoMemoryCache.size > 50) {
-    videoMemoryCache.delete(videoMemoryCache.keys().next().value);
-  }
-}
-
-function getVideoCategories() {
-  return Object.keys(VIDEO_CATEGORIES).map((id) => ({
-    id,
-    label: VIDEO_CATEGORIES[id].label,
-    query: VIDEO_CATEGORIES[id].query,
-  }));
-}
-
-async function getVideosFeed(category, forceRefresh = false, pageToken = null) {
-  const conf = VIDEO_CATEGORIES[category];
-  if (!conf) throw new Error(`Invalid category: ${category}`);
-
-  if (!forceRefresh) {
-    const cached = getVideoCacheEntry(category);
-    if (cached) {
-      return {
-        videos: cached.items,
-        cached: true,
-        nextPageToken: cached.nextPageToken,
-        hasMore: !!cached.nextPageToken,
-        source: 'cache',
-      };
-    }
-  }
-
-  if (checkQuotaCircuitBreaker()) {
-    const cached = getVideoCacheEntry(category);
-    if (cached) {
-      return {
-        videos: cached.items,
-        cached: true,
-        nextPageToken: null,
-        hasMore: false,
-        source: 'cache_quota_fallback',
-        warning: 'YouTube quota exceeded - showing cached results',
-      };
-    }
-    return {
-      videos: [],
-      cached: false,
-      nextPageToken: null,
-      hasMore: false,
-      source: 'empty',
-      warning: 'No videos available - YouTube quota exceeded and no cached content',
-    };
-  }
-
-  const data = await searchYouTube(conf.query, {
-    maxResults: 50,
-    pageToken,
-    videoDuration: 'any',
-    order: 'relevance',
-  });
-
-  if (!data.items?.length) {
-    return { videos: [], cached: false, nextPageToken: null, hasMore: false, source: 'youtube' };
-  }
-
-  const videoIds = data.items.map((i) => i.id?.videoId).filter(Boolean);
-  const details = videoIds.length ? await getVideoDetails(videoIds) : [];
-
-  const seen = new Set();
-  const videos = [];
-  for (const video of details) {
-    const duration = parseISO8601Duration(video.contentDetails?.duration || 'PT0S');
-    const status = video.status || {};
-    const embeddable = status.embeddable === true;
-    const isPublic = status.privacyStatus === 'public';
-    const isProcessed = status.uploadStatus === 'processed';
-    if (duration < VIDEO_MIN_SECONDS || !embeddable || !isPublic || !isProcessed) continue;
-    if (seen.has(video.id)) continue;
-    seen.add(video.id);
-    videos.push({
-      videoId: video.id,
-      title: video.snippet?.title || '',
-      thumbnailUrl:
-        video.snippet?.thumbnails?.maxres?.url ||
-        video.snippet?.thumbnails?.high?.url ||
-        video.snippet?.thumbnails?.medium?.url ||
-        video.snippet?.thumbnails?.default?.url ||
-        '',
-      durationSeconds: duration,
-      category,
-      channelTitle: video.snippet?.channelTitle || '',
-      publishedAt: video.snippet?.publishedAt || null,
-      source: 'youtube',
-    });
-  }
-
-  const result = videos.slice(0, BATCH_SIZE);
-  const token = videos.length >= BATCH_SIZE && data.nextPageToken ? data.nextPageToken : null;
-  if (!pageToken) setVideoCacheEntry(category, result, token);
-  return { videos: result, cached: false, nextPageToken: token, hasMore: !!token, source: 'youtube' };
-}
 
 // ---------------------------------------------------------------------------
 // YouJey: Search endpoint
@@ -1218,91 +1180,6 @@ app.get('/api/youjey/subfeed', authMiddleware, async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// YouJey: Initialize database (minimal - remove chat tables)
-// ---------------------------------------------------------------------------
-async function initDBMinimal() {
-  const client = await pool.connect();
-  try {
-    // Create only the tables needed for YouTube functionality and auth
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS users (
-        id SERIAL PRIMARY KEY,
-        username VARCHAR(100) UNIQUE NOT NULL,
-        password_hash VARCHAR(255) NOT NULL,
-        display_name VARCHAR(100) NOT NULL,
-        profile_pic_url TEXT DEFAULT '',
-        bio TEXT DEFAULT '',
-        status VARCHAR(50) DEFAULT 'offline',
-        last_seen TIMESTAMPTZ DEFAULT NOW(),
-        created_at TIMESTAMPTZ DEFAULT NOW()
-      );
-      
-      CREATE TABLE IF NOT EXISTS stored_media (
-        id SERIAL PRIMARY KEY,
-        filename TEXT UNIQUE NOT NULL,
-        mimetype TEXT NOT NULL,
-        size BIGINT NOT NULL,
-        data BYTEA NOT NULL,
-        created_at TIMESTAMPTZ DEFAULT NOW()
-      );
-
-      CREATE TABLE IF NOT EXISTS device_tokens (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users(id),
-        fcm_token TEXT UNIQUE,
-        platform VARCHAR(20),
-        created_at TIMESTAMPTZ DEFAULT NOW()
-      );
-      
-      CREATE TABLE IF NOT EXISTS settings (
-        user_id INTEGER PRIMARY KEY REFERENCES users(id),
-        theme VARCHAR(20) DEFAULT 'system',
-        font_size INTEGER DEFAULT 16,
-        notifications_enabled BOOLEAN DEFAULT TRUE,
-        sound_enabled BOOLEAN DEFAULT TRUE,
-        vibration_enabled BOOLEAN DEFAULT TRUE
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_device_tokens_user ON device_tokens(user_id);
-      CREATE INDEX IF NOT EXISTS idx_notifications_sender ON notifications(sender_id);
-      
-      // Clear stale data
-      await client.query(
-        'UPDATE user_presence SET is_online = FALSE, typing_to = NULL, socket_id = NULL WHERE is_online = TRUE'
-      );
-      console.log('✓ Minimal database initialized (YouJey)');
-      await seedUsersMinimal(client);
-    });
-  } finally {
-    client.release();
-  }
-}
-
-async function seedUsersMinimal(client) {
-  const users = [
-    { username: 'tom', password: 'tom4', display_name: 'Tom' },
-    { username: 'jerry', password: 'jerry22', display_name: 'Jerry' },
-  ];
-
-  for (const u of users) {
-    const exists = await client.query('SELECT id FROM users WHERE username = $1', [u.username]);
-    if (exists.rows.length === 0) {
-      const passwordHash = await new Promise((resolve, reject) => {
-        require('bcrypt').hash(u.password, 10, (err, hash) => {
-          if (err) reject(err);
-          else resolve(hash);
-        });
-      });
-      await client.query(
-        'INSERT INTO users (username, password_hash, display_name) VALUES ($1, $2, $3)',
-        [u.username, passwordHash, u.display_name]
-      );
-      console.log(`✓ Account created: ${u.username}`);
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
 // YouJey: FCM status endpoint (simplified - removed chat-specific)
 // ---------------------------------------------------------------------------
 app.get('/api/fcm/status', authMiddleware, async (req, res) => {
@@ -1335,7 +1212,7 @@ app.get('/api/fcm/status', authMiddleware, async (req, res) => {
 // YouJey: Startup
 // ---------------------------------------------------------------------------
 async function startServer() {
-  await initDBMinimal();
+  await initDB();
   logFcmStartupStatus();
   
   server.listen(process.env.PORT || 10000, () => {

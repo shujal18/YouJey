@@ -1,13 +1,12 @@
-import { Platform, PermissionsAndroid, NativeModules } from 'react-native';
+import { Platform, PermissionsAndroid } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import messaging from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance, AndroidVisibility, AndroidCategory, EventType } from '@notifee/react-native';
 import { SERVER_URL } from '../config';
 import { loadSession } from './auth';
-import { showChatHead, getChatHeadEnabled, canDrawOverlay, getNudgeVibrationEnabled } from './chatHead';
 
-export const NOTIFICATION_CHANNEL_ID = 'youjey-messages';
-export const NOTIFEE_PRESS_ACTION = 'open-chat';
+export const NOTIFICATION_CHANNEL_ID = 'youjey-notifications';
+export const NOTIFEE_PRESS_ACTION = 'open-youjey';
 
 const NOTIF_PREFS_KEY = '@youjey_notif_prefs';
 
@@ -31,50 +30,6 @@ export async function setNotifPrefs(patch) {
   } catch (e) {}
   return next;
 }
-
-// Show the floating nudge chat head from a background/headless FCM data message.
-// Chat messages must never produce a notification surface.
-const ChatHeadMod = NativeModules.YouJeyChatHead;
-async function handleBackgroundChatOrNudge(d, opts = {}) {
-  const type = d && d.type;
-  const isNudge = type === 'youjey_nudge' || (d && d.nudge === '1');
-  if (!isNudge) return false;
-  try {
-    if (isNudge) {
-      const nudgVib = await getNudgeVibrationEnabled().catch(() => true);
-      if (nudgVib && ChatHeadMod && ChatHeadMod.vibrate) {
-        try { ChatHeadMod.vibrate('0,450,150,450,150,450,150,450,150,450'); } catch (e) {}
-      }
-      // Also render a real tray notification for the nudge so the backgrounded
-      // user sees it (data-only pushes have no system-rendered tray entry).
-      if (opts.tray !== false) {
-        try {
-          await showSystemNotification({
-            notificationId: numOf(d.id),
-            senderId: numOf(d.senderId),
-            senderUsername: d.senderUsername,
-            senderName: d.senderName || d.senderUsername,
-            receiverId: numOf(d.receiverId),
-            message: d.body || '👋 nudged you!',
-            title: d.title || d.senderName || d.senderUsername || 'YouJey',
-          });
-        } catch (e) {}
-      }
-    }
-    const [chatHeadEnabled, over] = await Promise.all([
-      getChatHeadEnabled().catch(() => true),
-      canDrawOverlay().catch(() => false),
-    ]);
-    if (chatHeadEnabled && over) {
-      showChatHead(d.senderPic || '💬', d.senderName || d.senderUsername || 'YouJey', 1);
-    }
-  } catch (e) {
-    // best effort
-  }
-  return true;
-}
-
-const numOf = (v) => (/^[1-9]\d*$/.test(String(v)) ? parseInt(v, 10) : undefined);
 
 // Never log full FCM tokens (they are bearer credentials).
 function maskToken(t) {
@@ -121,42 +76,15 @@ export async function nextDeviceSeq() {
 }
 
 /**
- * Extract our notification payload from a RemoteMessage.
- * Handles all three data-only push types:
- *   `youjey_chat`    -> a new chat message (opens that exact conversation)
- *   `youjey_nudge`   -> a nudge/vibrate ping (opens the nudger's conversation)
- *   `youjey_notification` -> a manual "send notification" (notify-button flow)
+ * Extract our notification payload from a RemoteMessage. YouJey only sends
+ * generic `youjey_notification` data pushes; chat and nudge payloads have been
+ * removed along with the messaging product.
  */
 export function extractNotifPayload(remoteMessage) {
   if (!remoteMessage) return null;
   const d = (remoteMessage.data && typeof remoteMessage.data === 'object') ? remoteMessage.data : {};
   const num = (v) => (/^[1-9]\d*$/.test(String(v)) ? parseInt(v, 10) : null);
-  if (d.type === 'youjey_chat') {
-    return {
-      kind: 'chat',
-      conversationId: num(d.conversationId),
-      messageId: num(d.messageId),
-      senderId: num(d.senderId),
-      senderUsername: d.senderUsername,
-      senderName: d.senderName || d.senderUsername,
-      receiverId: num(d.receiverId || d.toUserId),
-      message: d.msgPreview || d.body || (remoteMessage.notification && remoteMessage.notification.body) || '',
-      title: d.senderName || d.senderUsername || (remoteMessage.notification && remoteMessage.notification.title) || 'YouJey',
-    };
-  }
-  if (d.type === 'youjey_nudge') {
-    return {
-      kind: 'nudge',
-      conversationId: num(d.conversationId),
-      senderId: num(d.senderId),
-      senderUsername: d.senderUsername,
-      senderName: d.senderName || d.senderUsername,
-      receiverId: num(d.receiverId),
-      message: d.body || (remoteMessage.notification && remoteMessage.notification.body) || '👋 nudged you!',
-      title: d.senderName || d.senderUsername || 'YouJey',
-    };
-  }
-  if (d.type !== 'youjey_notification') return null;
+  if (d.type && d.type !== 'youjey_notification') return null;
   return {
     kind: 'notification',
     notificationId: num(d.notificationId || d.id),
@@ -164,7 +92,6 @@ export function extractNotifPayload(remoteMessage) {
     senderUsername: d.senderUsername,
     senderName: d.senderName,
     receiverId: num(d.receiverId),
-    conversationId: num(d.conversationId),
     message: d.body || (remoteMessage.notification && remoteMessage.notification.body) || '',
     title: d.title || (remoteMessage.notification && remoteMessage.notification.title) || '',
   };
@@ -189,7 +116,7 @@ async function ensureNotifeeChannel() {
     if (!existing) {
       await notifee.createChannel({
         id: NOTIFICATION_CHANNEL_ID,
-        name: 'Chat notifications',
+        name: 'Notifications',
         importance: AndroidImportance.HIGH,
         sound: 'default',
         vibration: true,
@@ -223,14 +150,12 @@ export async function showSystemNotification(payload) {
       title: payload.title || payload.senderName || 'YouJey',
       body: payload.message || '',
       data: {
-        // Carry the REAL type through (chat/nudge/system) so a tap anywhere in the app
-        // resolves to the exact conversation instead of being forced through the
-        // notify-button flow. All fields use the same canonical names as FCM data so
+        // Carry the canonical type through so a tap anywhere in the app resolves
+        // consistently. All fields use the same canonical names as FCM data so
         // extractNotifPayload / press handlers behave identically for every source.
         type: payload.type || 'youjey_notification',
         senderId: payload.senderId != null ? String(payload.senderId) : undefined,
         receiverId: payload.receiverId != null ? String(payload.receiverId) : undefined,
-        conversationId: payload.conversationId != null ? String(payload.conversationId) : undefined,
         senderUsername: payload.senderUsername != null ? String(payload.senderUsername) : undefined,
         senderName: payload.senderName != null ? String(payload.senderName) : undefined,
         title: payload.title != null ? String(payload.title) : undefined,
@@ -241,7 +166,7 @@ export async function showSystemNotification(payload) {
         smallIcon: 'ic_stat_youjey',
         color: '#6C3CE9',
         importance: AndroidImportance.HIGH,
-        category: AndroidCategory.MESSAGE,
+        category: AndroidCategory.RECOMMENDATION,
         visibility: AndroidVisibility.PUBLIC,
         sound: ignoreSound ? undefined : 'default',
         pressAction: { id: NOTIFEE_PRESS_ACTION },
@@ -266,7 +191,6 @@ export function onSystemNotificationPressed(cb) {
       cb({
         senderId: parseInt(d.senderId, 10) || undefined,
         receiverId: d.receiverId ? parseInt(d.receiverId, 10) : undefined,
-        conversationId: d.conversationId ? parseInt(d.conversationId, 10) : undefined,
         title: n.title || '',
         message: n.body || '',
       });
@@ -292,7 +216,6 @@ export async function checkInitialSystemNotification() {
     return {
       senderId: parseInt(d.senderId, 10) || undefined,
       receiverId: d.receiverId ? parseInt(d.receiverId, 10) : undefined,
-      conversationId: d.conversationId ? parseInt(d.conversationId, 10) : undefined,
       title: n.title || '',
       message: n.body || '',
     };
@@ -463,20 +386,12 @@ export async function deactivateToken() {
 
 /**
  * Subscribe to foreground pushes. Returns an unsubscribe function.
- * Chat messages arrive over the live socket while the app is in the foreground -
- * the App-level message:receive handler renders them, so `youjey_chat` is dropped
- * here to avoid a duplicate (only a foreground/background race reaches it).
  */
 export function onForegroundMessage(cb) {
   try {
     return messaging().onMessage((remoteMessage) => {
       const payload = extractNotifPayload(remoteMessage);
       if (!payload) return;
-      if (payload.kind === 'chat') {
-        console.log(`[FCM] foreground chat skipped (socket renders it): sender=${payload.senderName}`);
-        return;
-      }
-      console.log(`[FCM] foreground message received: kind=${payload.kind} sender=${payload.senderName}`);
       cb(payload);
     });
   } catch (e) {
@@ -489,11 +404,7 @@ export function checkInitialNotification() {
   try {
     return messaging()
       .getInitialNotification()
-      .then((m) => {
-        const p = extractNotifPayload(m);
-        if (p) console.log(`[FCM] cold-start opened by notification: kind=${p.kind} conversationId=${p.conversationId}`);
-        return p;
-      });
+      .then((m) => extractNotifPayload(m));
   } catch (e) {
     return Promise.resolve(null);
   }
@@ -504,10 +415,7 @@ export function onNotificationOpened(cb) {
   try {
     return messaging().onNotificationOpenedApp((remoteMessage) => {
       const payload = extractNotifPayload(remoteMessage);
-      if (payload) {
-        console.log(`[FCM] notification opened while running: kind=${payload.kind} conversationId=${payload.conversationId}`);
-        cb(payload);
-      }
+      if (payload) cb(payload);
     });
   } catch (e) {
     return () => {};
@@ -516,9 +424,8 @@ export function onNotificationOpened(cb) {
 
 /**
  * Android background/headless handler. YouJey pushes are DATA-ONLY, so this headless
- * JS task renders the tray notification with Notifee (for chat/nudge/system) and
- * triggers nudge vibration + chat-head bubble - even when the app is backgrounded or
- * terminated. Must be registered at module scope (see index.js).
+ * JS task renders the tray notification with Notifee even when the app is
+ * backgrounded or terminated. Must be registered at module scope (see index.js).
  */
 export function registerBackgroundHandler() {
   try {
@@ -530,38 +437,20 @@ export function registerBackgroundHandler() {
         messageId: remoteMessage?.messageId,
         type: remoteMessage?.data?.type,
       }));
-      // Forwards-compat: if a future caller ever sends a `notification` payload,
-      // Android already rendered it in the tray - creating another clone here would
-      // duplicate it. Nudges are the exception (its tray entry needs the strong
-      // vibrate + chat head), so run the handler without re-rendering the tray.
+      // If a caller sends a `notification` payload, Android already rendered it in
+      // the tray — don't create a duplicate.
       if (remoteMessage && remoteMessage.notification) {
         const d = remoteMessage.data || {};
-        if (d.nudge === '1' || d.type === 'youjey_nudge') {
-          if (await handleBackgroundChatOrNudge(d, { tray: false })) return;
-        } else {
-          console.log(`[FCM] background (system-rendered notification, no JS render) type=${d.type}`);
-          return;
-        }
+        console.log(`[FCM] background (system-rendered notification, no JS render) type=${d.type}`);
+        return;
       }
       try {
         const payload = extractNotifPayload(remoteMessage);
-        if (payload && payload.kind !== 'chat') {
-          console.log(`[FCM] background render kind=${payload.kind} conversationId=${payload.conversationId} messageId=${payload.messageId}`);
-          if (payload.kind === 'nudge') {
-            await handleBackgroundChatOrNudge(remoteMessage.data, { tray: true });
-          } else {
-            await showSystemNotification(payload);
-            await handleBackgroundChatOrNudge(remoteMessage.data, { tray: false });
-          }
+        if (payload) {
+          await showSystemNotification(payload);
         } else if (remoteMessage && remoteMessage.data) {
           const d = remoteMessage.data;
-          if (d.type === 'youjey_chat') return;
-          if (await handleBackgroundChatOrNudge(d)) {
-            console.log(`[FCM] background data-only ${d.type || 'nudge'} -> chat head/nudge handled`);
-          } else {
-            console.log('[FCM] background data-only render (generic)');
-            await showSystemNotification({ title: d.title || 'YouJey', message: d.body || '' });
-          }
+          await showSystemNotification({ title: d.title || 'YouJey', message: d.body || '' });
         }
       } catch (e) {
         console.warn('background render failed:', e.message);

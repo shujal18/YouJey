@@ -41,12 +41,3 @@ export async function logout() {
   await AsyncStorage.removeItem(USER_KEY);
 }
 
-export async function fetchUsers() {
-  try {
-    const res = await fetch(`${SERVER_URL}/api/users`);
-    const data = await res.json();
-    return data;
-  } catch (e) {
-    return [];
-  }
-}

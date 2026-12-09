@@ -1,4 +1,4 @@
-import { lightTheme, darkTheme, CHAT_COLORS, hexBlend } from './ThemeContext';
+import { lightTheme, darkTheme, hexBlend } from './ThemeContext';
 
 export const YouJeyColors = {
   primary: '#6C3CE9',
@@ -21,8 +21,4 @@ export const YouJeyColors = {
   border: '#E6E2F0',
 };
 
-export const quickReactions = ['😁', '😂', '😮', '😢', '🙏'];
-
-export const reactionPopRow = ['❤️', '😂', '😁', '😮', '😢', '🙏', '🫂'];
-
-export { lightTheme, darkTheme, CHAT_COLORS, hexBlend };
+export { lightTheme, darkTheme, hexBlend };

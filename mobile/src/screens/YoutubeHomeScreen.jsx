@@ -175,7 +175,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
     setView('home');
     setWatch({
       videoId: initialWatch.videoId,
-      title: initialWatch.title || 'Watch together',
+      title: initialWatch.title || 'Video',
       channelTitle: '',
       channelId: '',
       thumbnailUrl: '',

@@ -1,87 +1,51 @@
-# Android FCM delivery: behavior, limits and what is NOT fixed
+# Android push (FCM) in YouJey: behavior and limits
 
-> Status as of the Layer-1/2/3 Message Sync + Local Cache work (v1.3.0). This document
-> records the *honest* behavior of push delivery on Android 6+ (API 23, minSdk floor)
-> and the constraints that cannot be verified or improved from this environment.
+YouJey uses Firebase Cloud Messaging for optional notifications (for example when a
+download job finishes). Playback, search, Shorts and the feed do not depend on push.
 
-## What was implemented (payload + per-device routing)
+## What the app does
 
-- **Per-device foreground model.** Each socket registers `deviceId` on connect
-  (`handshake.auth.deviceId`, socket.js → `getDeviceId()`). The server keeps
-  `deviceId -> {deviceState, isForeground, lastSeq, lastTs, lastTsAck}` and decides per
-  connected device whether to push over socket or FCM. Legacy clients (no `deviceId`)
-  keep working through the old `userActivityMap`.
-- **Notifications API now pushes to backgrounded-but-connected users.** `/api/notifications/send`
-  builds the recipient's device-token list, skips devices that are foregrounded and
-  connected (socket wins), and sends FCM for every other active device - previously it
-  skipped FCM entirely when the user's socket was online.
-- **Payload consistency.** `showSystemNotification` now stores the real message type and
-  canonical fields (`senderUsername`, `senderName`, `title`, `body`) used by the
-  notification tap intent and the background handler, so taps route to the right chat and
-  kind. `extractNotifPayload` also parses `youjey_nudge` payloads (both click and detail
-  intents) which were previously dropped.
-- **`youjey_nudge` (chat heads).** Forced FCM via `tokensNeedingFcm` per active device
-  (conversationId is now looked up server-side instead of created, and included in the
-  data payload). A backgrounded-device nudge is delivered even though the recipient's
-  socket is connected.
-- **Nudge frequency** is rate-limited server-side (4/hour, per prior requirement).
+- **Token registration.** After login the app posts its FCM token, platform and a stable
+  per-install `deviceId` to `POST /api/devices/token`. Logout calls
+  `POST /api/devices/token/deactivate`. Both are safe to call repeatedly.
+- **Channel.** All notifications use the `youjey-notifications` channel, created at
+  runtime by the app (high importance so it can pop while backgrounded).
+- **Payload.** The backend sends a `notification` block plus `data` for Android tokens so
+  Google Play Services can render the tray entry even when the app process is dead.
+  Payload extraction (`extractNotifPayload`) only accepts the canonical
+  `youjey_notification` type.
+- **Permission.** The Android 13+ `POST_NOTIFICATIONS` runtime permission is requested
+  once per install (`@youjey_notif_perm_prompted` gate). Users can re-check it plus
+  battery/auto-start settings from the in-app notification guide.
 
-## What is still NOT verified / impossible to verify here
+## Known platform constraints (Android 6+, target/compile 34)
 
-The Android test matrix A-G below cannot be executed in this environment:
+1. **Doze / App Standby.** High-priority FCM messages may still be delivered while the
+   device is dozing, but delivery latency is unbounded. High-priority data-only messages
+   are the only push that can wake the app.
+2. **Permission denial is invisible to the server.** If the user denies
+   `POST_NOTIFICATIONS`, FCM data is still processed but no tray notification appears;
+   the backend cannot tell that the permission was revoked.
+3. **Process killed.** Tray rendering relies on the Play Services notification block.
+   A notification received while the process is dead still appears; any in-app work
+   continues on next launch.
+4. **Aggressive OEM battery managers.** OPPO/realme/vivo/Xiaomi/Huawei may block
+   background delivery unless the user allows auto-start and disables battery
+   optimisation. The app shows a one-time setup guide on those devices.
 
-- **No Android device is attached.** The OPPO CPH1801 used for the prior round's live FCM
-  tests is USB-disconnected, so no live push/lifecycle test can be run for v1.3.0.
-  Everything below is platform *documentation*, not a claim that a particular path was
-  observed on a device with this build.
+## Test checklist
 
-### Known platform constraints (Android 6+, target/compile 34)
-
-1. **Doze / App Standby (Android 6+).** Once the device enters Doze, high-priority FCM
-   messages (`priority: 'high'`) may still be delivered but delivery latency grows
-   without bound; nothing guarantees timely delivery in this window. Data-only messages
-   with `priority: 'high'` are the only push that can wake the app in this state.
-2. **Android 13+ POST_NOTIFICATIONS.** The app requests the runtime permission at most
-   once per install (`@youjey_notif_perm_prompted` gate). If denied, FCM data messages are
-   still processed (server mark) but no `SystemNotification`/chat-head appears - the
-   server has **no way to know** permission was revoked, so the "device foreground /
-   streamed" signal stays accurate but the "popped a notification" signal does not.
-   Push-initiated stream opens (data payload) are *not* governed by the permission (they
-   are an in-app navigation), so chat heads can still open the chat.
-3. **Platform-aware payload (since the `16ec282` rework).** Android tokens receive
-   `notification` + `data` so Google Play Services renders the tray entry on its own even
-   if the app process is dead - the app no longer needs the JS thread alive to show a
-   notification. Web tokens receive `data`-only so the service worker renders without
-   double-notifying (a `notification` key would let the browser produce its own popup in
-   addition to the SW's). Cold-start, process-killed, and data-only caveats below apply
-   to the web path and to any platform sending without a `notification` key.
-4. **Process killed → cold JS start.** For exact OS-kill cases the message may already be
-   reconciled via socket/history on next open; the notification tap carries the payload
-   and routes to the conversation, but a *notification popup* for a message received
-   while the process is dead depends on the headless task gaining JS context in time.
-5. **Multi-device.** Each device is now addressed individually (per-device state), but
-   read/delivery receipts and the read-state echo are still conversation-scoped, so a
-   second logged-in device cannot prove which *specific* device marked messages read.
-
-## Test matrix (for the next person with a device)
-
-A. Foreground connected → live stream, no duplicate popup.
-B. Background connected (deviceState `background`) but socket alive → FCM data push pops
-   SystemNotification + chat head.
-C. Airplane mode → background → flight restored while socket reconnects → queued FCM
-   (if arrived during cut) + socket history reconcile, no duplicates.
-D. Force-stop app → send message → open via notification tap → routes to chat, cache
-   first then history.
-E. Android 13 prompt denial → no popup, chat head open still works.
-F. Two devices, same account → send from device 1, only device 2 pops (device 1 streams
-   and doesn't double-show).
-G. 1000+ message thread → open: instant cache render, incremental `messages:after`, no
-   duplicates, composer/service stable.
+- Foreground: app open, notification arrives, no duplicate popup.
+- Background but process alive: tray notification appears and tapping opens the app.
+- Process killed: notification still appears via Play Services.
+- Android 13 permission denied: no popup, app continues to work.
+- Logout: token is deactivated server-side (`device_tokens.is_active = false`).
 
 ## Ops notes
 
-- Validate FCM creds via `FIREBASE_SERVICE_ACCOUNT_B64` or individual fields in
-  `backend/.env` (see `backend/.env.example`). Never log full tokens - `maskToken` masks.
-- `render.yaml` auto-deploys backend on push to `main` when auto-deploy is enabled; the
-  deployment status is not visible from here and must be confirmed in the Render
-  dashboard.
+- Configure `FIREBASE_SERVICE_ACCOUNT_B64` (preferred) or
+  `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` in the backend
+  environment to enable server-side pushes.
+- `mobile/android/app/google-services.json` is intentionally git-ignored. Generate it for
+  the `com.youjey` package from the Firebase console before building the Android app.
+- Never log full tokens; `maskToken` in `backend/src/fcm.js` masks them.

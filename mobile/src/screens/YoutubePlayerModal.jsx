@@ -9,18 +9,16 @@
 // the actual error and offers a retry.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, TextInput, Modal, Image, ScrollView, FlatList,
+  View, Text, TouchableOpacity, Modal, Image, ScrollView, FlatList,
   StyleSheet, ActivityIndicator, Dimensions, Platform, StatusBar, useWindowDimensions,
 } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { Icon } from '../components/AppIcon';
-import Toast from '../components/Toast';
 import YouJeyVideoPlayer from '../components/video/YouJeyVideoPlayer';
 import { VIDEO_ACCENT } from '../components/video/videoConfig';
 import { fs } from '../utils/size';
 import { thumbUrl } from '../services/downloadsStore';
 import { getProxyPlayback, dashProxyUrl, mediaProxyUrl } from '../services/ytPlayback';
-import { useWatchTogether } from '../services/WatchTogetherContext';
 import { useVideoSession } from '../services/VideoSessionContext';
 import makeYoutubeApi from '../services/youtubeApi';
 import {
@@ -39,7 +37,6 @@ function fmt(sec) {
 export default function YoutubePlayerModal({ item: initial, authHeaders, token, onClose, onOpenChannel, onOpenPlaylist, onDownload, dlMap }) {
   const { theme } = useTheme();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const wt = useWatchTogether();
   const videoSession = useVideoSession();
   const [cur, setCur] = useState(initial);
   const [fullscreen, setFullscreen] = useState(false);
@@ -70,37 +67,11 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
   const [muxFallback, setMuxFallback] = useState(false);
   const nextTimerRef = useRef(null);
   const recoveringRef = useRef(false);
-  const [wtText, setWtText] = useState('');
-  const [wtRate, setWtRate] = useState(null);
   const suppressRef = useRef(0);
   const playingRef = useRef(playing);
   const posRef = useRef(0);
-  const inRoomRef = useRef(false);
-  const isHostRef = useRef(false);
-  const roomVideoRef = useRef(null);
-  const wtChatRef = useRef(null);
-
-  const roomVideoId = wt.room && wt.room.videoId;
-  const inRoom = !!(roomVideoId && roomVideoId === cur.videoId);
-  const isHost = !!wt.isHost;
-  const isGuest = inRoom && !isHost;
-  const partnerName = (wt.partner && wt.partner.displayName) || 'Friend';
 
   useEffect(() => { playingRef.current = playing; }, [playing]);
-  useEffect(() => {
-    inRoomRef.current = inRoom;
-    isHostRef.current = isHost;
-    roomVideoRef.current = roomVideoId;
-  }, [inRoom, isHost, roomVideoId]);
-  useEffect(() => { if (!inRoom) setWtRate(null); }, [inRoom]);
-  useEffect(() => { if (inRoom) setAudioOnly(false); }, [inRoom]);
-  useEffect(() => {
-    if (!inRoom || !wtChatRef.current) return;
-    const t = setTimeout(() => {
-      if (wtChatRef.current) wtChatRef.current.scrollToEnd({ animated: true });
-    }, 60);
-    return () => clearTimeout(t);
-  }, [inRoom, wt.messages.length]);
 
   const [saved, setSaved] = useState(isBookmarked(initial.videoId));
   const [subbed, setSubbed] = useState(isSubscribed(initial.channelId));
@@ -112,14 +83,8 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
 
   const api = makeYoutubeApi(token);
 
-  const loadVideo = (v, fromRoom = false) => {
-    // Choosing a different video while sharing a room leaves that room first.
-    // A room-state change loads the host's video without dropping the room.
-    if (!fromRoom && inRoomRef.current && roomVideoRef.current && roomVideoRef.current !== v.videoId) {
-      wt.leaveRoom();
-    }
+  const loadVideo = (v) => {
     setCur(v);
-    if (typeof wt.resetPartnerLeft === 'function') wt.resetPartnerLeft();
     setLoading(true);
     setInfo(null);
     setStream(null);
@@ -143,7 +108,6 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
     getProxyPlayback(v.videoId, token, { maxHeight: 720 })
       .then((s) => {
         setStream(s);
-        setUseDash(inRoomRef.current && !!s.audioUrl && !s.videoHasAudio);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -159,12 +123,6 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
     loadVideo(initial);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial.videoId]);
-
-  useEffect(() => {
-    if (!roomVideoId || roomVideoId === cur.videoId) return;
-    loadVideo({ videoId: roomVideoId, title: wt.room?.title || '' }, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomVideoId]);
 
   const selectQuality = async (height) => {
     if (height === maxHeight || loading) return;
@@ -188,7 +146,6 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
     posRef.current = t;
     setPos(t);
     if (Date.now() < suppressRef.current) return;
-    if (inRoomRef.current && !isHostRef.current) return;
     const segs = info?.sponsorSegments || [];
     for (const seg of segs) {
       if (t >= seg.start && t < seg.end) {
@@ -203,23 +160,18 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
     playingRef.current = value;
     setPlaying(value);
     if (Date.now() < suppressRef.current) return;
-    if (inRoomRef.current && isHostRef.current) wt.reportLocal(value ? 'play' : 'pause', posRef.current);
-  }, [wt]);
+  }, []);
 
   const handlePlayerSeek = useCallback((target) => {
     const t = Number(target) || 0;
     posRef.current = t;
     setPos(t);
-    if (Date.now() < suppressRef.current) return;
-    if (inRoomRef.current && isHostRef.current) wt.reportLocal('seek', t);
-  }, [wt]);
+  }, []);
 
   const handlePlayerRate = useCallback((rate) => {
     const next = Number(rate) || 1;
     setSpeed(next);
-    if (Date.now() < suppressRef.current) return;
-    if (inRoomRef.current && isHostRef.current) wt.reportLocal('speed', next);
-  }, [wt]);
+  }, []);
 
   const cancelNext = () => {
     if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
@@ -229,8 +181,6 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
 
   const handleEnd = () => {
     playingRef.current = false;
-    // Shared rooms do not auto-advance; the host decides what happens next.
-    if (inRoomRef.current) return;
     const rel = (info?.related || []).find((r) => r && r.videoId && r.type !== 'channel' && r.type !== 'playlist');
     if (!rel || !cur.videoId) return;
     setNextVideo(rel);
@@ -325,7 +275,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
   if (stream?.height && stream.videoHasAudio !== false) availableQualities.push(`${stream.height}p`);
 
   const handleMinimize = () => {
-    if (inRoomRef.current || !sourceUri) return;
+    if (!sourceUri) return;
     const currentState = playerRef.current && playerRef.current.getState ? playerRef.current.getState() : null;
     videoSession.openSession({
       source: { uri: sourceUri, type: sourceType },
@@ -341,47 +291,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
     if (onClose) onClose();
   };
 
-  // Expose a controller to the Watch Together provider. Only local playback
-  // state is driven imperatively; seeking/rate changes are buffered with a
-  // suppression window so room-applied changes cannot echo back as gestures.
-  const registerController = wt.registerController;
-  useEffect(() => {
-    if (!streamSrc) {
-      registerController(null);
-      return undefined;
-    }
-    registerController({
-      isReady: () => !!playerRef.current,
-      getTime: () => posRef.current,
-      isPaused: () => !playingRef.current,
-      play: (options) => {
-        suppressRef.current = Date.now() + 900;
-        if (playerRef.current) playerRef.current.play({ ...(options || {}), silent: true });
-      },
-      pause: (options) => {
-        suppressRef.current = Date.now() + 900;
-        if (playerRef.current) playerRef.current.pause({ ...(options || {}), silent: true });
-      },
-      seek: (t, options) => {
-        suppressRef.current = Date.now() + 1500;
-        const target = Math.max(0, Number(t) || 0);
-        posRef.current = target;
-        setPos(target);
-        if (playerRef.current) playerRef.current.seek(target, { ...(options || {}), silent: true });
-      },
-      setRate: (r, options) => {
-        suppressRef.current = Date.now() + 900;
-        const nextRate = Number(r) || 1;
-        setWtRate(nextRate);
-        if (playerRef.current) playerRef.current.setRate(nextRate, { ...(options || {}), silent: true });
-      },
-    });
-    return () => registerController(null);
-  }, [streamSrc, sourceUri, cur.videoId, registerController]);
-
   const handleClose = () => {
-    if (inRoomRef.current) wt.leaveRoom();
-    if (typeof wt.resetPartnerLeft === 'function') wt.resetPartnerLeft();
     if (onClose) onClose();
   };
 
@@ -396,20 +306,6 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
     }
     handleClose();
   }, [fullscreen, handleClose]);
-
-  const toggleWatchTogether = () => {
-    if (inRoom) {
-      wt.leaveRoom();
-      return;
-    }
-    wt.sendInvite({ videoId: cur.videoId, title: info?.title || cur.title });
-  };
-
-  const sendWtMessage = () => {
-    const text = wtText;
-    setWtText('');
-    if (text && text.trim()) wt.sendMessage(text);
-  };
 
   return (
     <Modal visible transparent={false} animationType="slide" onRequestClose={handleHardwareBack}>
@@ -430,14 +326,10 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
             source={{ uri: sourceUri, type: sourceType }}
             title={info?.title || cur.title}
             initialTime={posRef.current}
-            initialRate={inRoom && wtRate != null ? wtRate : speed}
+            initialRate={speed}
             loading={loading || (!sourceUri && !playError)}
             error={playError}
             statusLabel={streaming ? 'Refreshing stream…' : undefined}
-            reconnecting={wt.room && wt.room.partnerOnline === false}
-            watchTogetherRole={inRoom ? (isHost ? 'host' : 'guest') : null}
-            watchTogetherSessionId={wt.room && wt.room.roomId}
-            sharedRate={inRoom && wtRate != null ? wtRate : null}
             availableQualities={availableQualities}
             onLoad={(meta) => { if (meta && meta.duration) setDur(meta.duration); }}
             onTimeUpdate={handlePlayerTime}
@@ -466,61 +358,9 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
             }}
             onRetry={recoverPlayback}
             onQualityChange={selectQuality}
-            onMinimize={inRoom ? undefined : handleMinimize}
+            onMinimize={handleMinimize}
             onBack={handleClose}
           />
-          {inRoom && !!wt.bubble && (
-            <View style={styles.wtBubble} pointerEvents="none">
-              {wt.bubble.kind === 'reaction' ? (
-                <Text style={{ fontSize: fs(18), lineHeight: fs(26), includeFontPadding: true }}>{wt.bubble.emoji}</Text>
-              ) : null}
-              <Text style={styles.wtBubbleText} numberOfLines={1}>
-                <Text style={{ fontWeight: '800' }}>
-                  {(wt.bubble.by && wt.bubble.by.displayName) || 'Friend'}
-                </Text>
-                {wt.bubble.kind === 'message' ? `: ${wt.bubble.text}` : ' reacted'}
-              </Text>
-            </View>
-          )}
-          {isGuest && (
-            <View style={styles.wtGuestChip} pointerEvents="none">
-              <Icon name="lock-closed" size={11} color="#fff" />
-              <Text style={styles.wtGuestText}>Host controls playback</Text>
-            </View>
-          )}
-          {!inRoom && wt.outgoing && wt.outgoing.videoId === cur.videoId && (
-            <View style={styles.wtWaiting} pointerEvents="none">
-              <ActivityIndicator color="#fff" size="small" />
-              <Text style={styles.wtWaitingText} numberOfLines={1}>
-                Waiting for {wt.outgoing.toName} to join…
-              </Text>
-            </View>
-          )}
-          {!!wt.partnerLeft && wt.partnerLeft.videoId === cur.videoId && (
-            <View style={styles.wtLeftOverlay}>
-              <Text style={styles.wtLeftTitle}>
-                {(wt.partnerLeft.by && wt.partnerLeft.by.displayName) || 'Your friend'} left the room.
-              </Text>
-              <Text style={styles.wtLeftSub}>Your video is paused.</Text>
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                <TouchableOpacity
-                  onPress={() => { wt.resetPartnerLeft(); wt.leaveRoom(); }}
-                  style={[styles.wtLeftBtn, { backgroundColor: theme.primary }]}
-                >
-                  <Text style={styles.wtLeftBtnText}>Watch alone</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    wt.resetPartnerLeft();
-                    wt.sendInvite({ videoId: cur.videoId, title: info?.title || cur.title });
-                  }}
-                  style={[styles.wtLeftBtn, styles.wtLeftGhost]}
-                >
-                  <Text style={styles.wtLeftBtnText}>Start new session</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
         </View>
 
         {!fullscreen && nextVideo && (
@@ -567,21 +407,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
               {info?.ryd?.dislikes ? <Text style={[styles.meta, { color: theme.textSecondary }]}>👎 {info.ryd.dislikes.toLocaleString()}</Text> : null}
             </View>
 
-            {inRoom && (
-              <View style={[styles.wtChip, { backgroundColor: theme.primaryLight }]}>
-                <Icon name="people" size={13} color={theme.primary} />
-                <Text style={[styles.wtChipText, { color: theme.primary }]} numberOfLines={1}>
-                  {partnerName}
-                  {wt.room && wt.room.partnerOnline === false ? ' (reconnecting…)' : ''}
-                </Text>
-              </View>
-            )}
-
             <View style={styles.toolRow}>
-              <TouchableOpacity style={styles.toolBtn} onPress={toggleWatchTogether} disabled={!cur.videoId}>
-                <Icon name={inRoom ? 'people' : 'people-outline'} size={20} color={inRoom ? theme.primary : theme.text} />
-                <Text style={[styles.toolText, { color: inRoom ? theme.primary : theme.text }]}>{inRoom ? 'Leave' : 'Watch'}</Text>
-              </TouchableOpacity>
               <TouchableOpacity style={styles.toolBtn} onPress={() => setShowDl(!showDl)}>
                 <Icon name={dlState && dlState.status === 'done' ? 'checkmark-circle' : 'download-outline'} size={20} color={theme.text} />
                 <Text style={[styles.toolText, { color: theme.text }]}>Download</Text>
@@ -598,72 +424,11 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
                 <Icon name="list-outline" size={20} color={theme.text} />
                 <Text style={[styles.toolText, { color: theme.text }]}>Playlist</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.toolBtn} onPress={() => setAudioOnly(!audioOnly)} disabled={!stream?.audioUrl || inRoom}>
-                <Icon name="headset-outline" size={20} color={audioOnly ? theme.primary : (inRoom ? theme.textSecondary : theme.text)} />
-                <Text style={[styles.toolText, { color: inRoom ? theme.textSecondary : theme.text }]}>Audio</Text>
+              <TouchableOpacity style={styles.toolBtn} onPress={() => setAudioOnly(!audioOnly)} disabled={!stream?.audioUrl}>
+                <Icon name="headset-outline" size={20} color={audioOnly ? theme.primary : theme.text} />
+                <Text style={[styles.toolText, { color: theme.text }]}>Audio</Text>
               </TouchableOpacity>
             </View>
-
-            {inRoom && (
-              <View style={[styles.wtPanel, { backgroundColor: theme.inputBg }]}>
-                <View style={styles.wtPanelHead}>
-                  <Text style={[styles.wtPanelTitle, { color: theme.text }]}>Watch together</Text>
-                  <TouchableOpacity onPress={wt.leaveRoom}>
-                    <Text style={[styles.wtLeaveText, { color: theme.danger }]}>Leave</Text>
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.wtReactions}>
-                  {['😂', '🔥', '❤️', '👍', '😮', '👏'].map((emoji) => (
-                    <TouchableOpacity
-                      key={emoji}
-                      onPress={() => wt.sendReaction(emoji)}
-                      style={styles.wtReactionBtn}
-                    >
-                      <Text style={{ fontSize: fs(20), lineHeight: fs(26), includeFontPadding: true }}>{emoji}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <ScrollView
-                  ref={wtChatRef}
-                  style={styles.wtChatList}
-                  nestedScrollEnabled
-                  showsVerticalScrollIndicator={false}
-                >
-                  {wt.messages.length ? wt.messages.map((m) => (
-                    <Text key={m.id} style={[styles.wtChatMsg, { color: theme.text }]}>
-                      <Text style={{ color: theme.primary, fontWeight: '800' }}>
-                        {(m.by && m.by.displayName) || 'Friend'}
-                      </Text>
-                      {': '}{m.text}
-                    </Text>
-                  )) : (
-                    <Text style={[styles.wtChatEmpty, { color: theme.textSecondary }]}>
-                      No messages yet. Say hi!
-                    </Text>
-                  )}
-                </ScrollView>
-                <View style={styles.wtChatRow}>
-                  <TextInput
-                    value={wtText}
-                    onChangeText={setWtText}
-                    maxLength={500}
-                    placeholder="Message…"
-                    placeholderTextColor={theme.textSecondary}
-                    returnKeyType="send"
-                    onSubmitEditing={sendWtMessage}
-                    style={[styles.wtInput, { color: theme.text, backgroundColor: theme.card, borderColor: theme.border }]}
-                  />
-                  <TouchableOpacity onPress={sendWtMessage} style={[styles.wtSend, { backgroundColor: theme.primary }]}>
-                    <Icon name="send" size={15} color="#fff" />
-                  </TouchableOpacity>
-                </View>
-                {isGuest && (
-                  <Text style={[styles.wtHostNote, { color: theme.textSecondary }]}>
-                    Only the host controls playback.
-                  </Text>
-                )}
-              </View>
-            )}
 
             {showPlaylist && (
               <View style={[styles.playlistPanel, { backgroundColor: theme.inputBg }]}>
@@ -733,7 +498,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
                   key={i}
                   style={styles.chapterRow}
                   onPress={() => {
-                    if (isGuest || !playerRef.current || playError) return;
+                    if (!playerRef.current || playError) return;
                     playerRef.current.seek(ch.start);
                   }}
                 >
@@ -804,43 +569,6 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
           </View>
           </ScrollView>
         )}
-
-        {!!wt.invite && (
-          <View style={styles.wtInviteOverlay}>
-            <View style={[styles.wtInviteCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Icon name="people" size={18} color={theme.primary} />
-                <Text style={[styles.wtInviteTitle, { color: theme.text }]} numberOfLines={2}>
-                  <Text style={{ color: theme.primary, fontWeight: '800' }}>
-                    {(wt.invite.from && wt.invite.from.displayName) || 'Friend'}
-                  </Text>
-                  {' '}invited you to watch together
-                </Text>
-              </View>
-              {!!wt.invite.title && (
-                <Text style={[styles.wtInviteSub, { color: theme.textSecondary }]} numberOfLines={2}>
-                  {wt.invite.title}
-                </Text>
-              )}
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-                <TouchableOpacity
-                  onPress={() => wt.respondInvite(true)}
-                  style={[styles.wtInviteBtn, { backgroundColor: theme.primary }]}
-                >
-                  <Text style={styles.wtInviteAccept}>Accept</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => wt.respondInvite(false)}
-                  style={[styles.wtInviteBtn, styles.wtInviteGhost, { borderColor: theme.border }]}
-                >
-                  <Text style={[styles.wtInviteDecline, { color: theme.text }]}>Decline</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        )}
-
-        <Toast message={wt.notice} bottom={96} />
       </View>
     </Modal>
   );

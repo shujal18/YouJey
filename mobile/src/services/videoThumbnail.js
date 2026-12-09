@@ -32,8 +32,8 @@ export function formatVideoDurationLabel(durationMs) {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-// Native thumbnails report milliseconds while chat messages store seconds. Old
-// rows may contain either unit; values above a day are safely treated as ms.
+// Some cached thumbnails store milliseconds while most store seconds. Values
+// above a day are safely treated as ms.
 export function durationSeconds(value) {
   const raw = Number(value) || 0;
   if (raw <= 0) return 0;

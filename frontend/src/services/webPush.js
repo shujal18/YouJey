@@ -15,8 +15,8 @@ let app = null;
 let messagingInstance = null;
 let configPromise = null;
 
-// Stable per-browser device id. The socket handshake carries it so the backend can mark
-// this "device" foreground/background and route FCM vs Socket.IO per device.
+// Stable per-browser device id, sent with the token so the backend can replace the
+// old token of this device when the browser rotates it.
 export function getWebDeviceId() {
   try {
     let d = localStorage.getItem('youjey-web-device');
@@ -124,8 +124,8 @@ export async function stopWebPush(token) {
   } catch (e) {}
 }
 
-// Foreground data-message listener (FCM youjey_chat/youjey_nudge/youjey_notification arriving
-// via onMessage). Returns an unsubscribe function.
+// Foreground data-message listener (FCM youjey_notification arriving via onMessage).
+// Returns an unsubscribe function.
 export async function onWebPushForegroundMessage(handler) {
   try {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return () => {};

@@ -1,155 +1,152 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+// YouJey web home layout: YouTube feed (categories + shorts strip + feed grid),
+// in-surface Search / Library browser, the full player modal and Settings.
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../services/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
-import { WatchTogetherProvider, useWatchTogether } from '../services/WatchTogetherContext';
-import YoutubeHomeScreen from './YoutubeHomeScreen';
+import YoutubePlayer from '../components/YoutubePlayer';
+import YoutubeBrowse, { addWatchHistory } from '../components/YoutubeBrowse';
+import DownloadMenu from '../components/DownloadMenu';
 import SettingsScreen from './SettingsScreen';
-import { useTheme } from '../theme/ThemeContext';
+import ReelsScreen from './ReelsScreen';
+import { getRecommendationSeeds, getWatchedVideoIds } from '../services/recommendation';
+import { Bookmark, Check, Download, MoreVertical, PlaySquare, Search, Settings, X } from 'lucide-react';
+
+const API = import.meta.env.VITE_API_URL || '';
+
+const FALLBACK_CATEGORIES = [
+  { id: 'recommended', label: 'For You' },
+  { id: 'music', label: 'Music' },
+  { id: 'comedy', label: 'Comedy' },
+  { id: 'gaming', label: 'Gaming' },
+  { id: 'tech', label: 'Tech' },
+  { id: 'news', label: 'News' },
+];
+
+const SAVED_KEY = 'youjey_saved_v2';
+const FEED_TTL = 5 * 60 * 1000;
+const SHORTS_TTL = 10 * 60 * 1000;
+const SIGNALS_TTL = 20 * 1000;
+const REFRESH_COOLDOWN = 20 * 1000;
+const CACHE_CAP = 12;
+const SCROLLBAR_HIDE = '::-webkit-scrollbar{display:none}';
+
+let signals = null;
+const feedCache = new Map();
+const shortsCache = new Map();
+
+function getSaved() {
+  try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch (e) { return []; }
+}
+
+function saveList(list) {
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch (e) {}
+}
+
+function readCache(map, key) {
+  const raw = map.get(key);
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    return value && typeof value === 'object' ? value : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeCache(map, key, value) {
+  const raw = JSON.stringify(value);
+  if (map.get(key) === raw) return;
+  map.set(key, raw);
+  if (map.size > CACHE_CAP) map.delete(map.keys().next().value);
+}
+
+function getSignals(force) {
+  const now = Date.now();
+  if (!force && signals && now - signals.at < SIGNALS_TTL) return signals;
+  signals = { seeds: getRecommendationSeeds(8), watched: getWatchedVideoIds(250), at: now };
+  return signals;
+}
+
+function invalidateSignals() {
+  signals = null;
+}
+
+function sanitizeVideoId(videoId) {
+  if (!videoId || typeof videoId !== 'string') return null;
+  const t = videoId.trim();
+  return /^[a-zA-Z0-9_-]{11}$/.test(t) ? t : null;
+}
+
+function thumbnailUrlFor(item) {
+  if (item && typeof item.thumbnailUrl === 'string' && item.thumbnailUrl.trim()) return item.thumbnailUrl.trim();
+  const vid = item && sanitizeVideoId(item.videoId);
+  return vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : '';
+}
+
+function dedupeVideos(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).filter((v) => {
+    if (!v || !v.videoId || seen.has(v.videoId)) return false;
+    seen.add(v.videoId);
+    return true;
+  });
+}
+
+function fmtDuration(sec) {
+  if (!sec) return '';
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+}
 
 export default function HomeLayout() {
-  const { user, token, logout } = useAuth();
+  const { token, logout } = useAuth();
   const { theme } = useTheme();
+  const [screen, setScreen] = useState('home');
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  const goSection = (key) => {
-    if (key === 'youtube') {
-      // Refresh home feed when switching back to YouTube
-      // No-op: YouJey opens directly to homepage
-    } else if (key === 'shorts') {
-      // Refresh shorts when switching
-    }
-  };
+  if (screen === 'settings') {
+    return <SettingsScreen onLogout={logout} onBack={() => setScreen('home')} />;
+  }
 
-  useEffect(() => {
-    // No socket.io connection needed for chat
-    // YouJey uses YouTube API directly, no Socket.IO for messaging
-    return undefined;
-  }, []);
-
-  useEffect(() => {
-    // No deep link to chat rooms
-    return undefined;
-  }, []);
+  if (screen === 'shorts') {
+    return <ReelsScreen token={token} refreshTick={refreshTick} onBack={() => setScreen('home')} />;
+  }
 
   return (
-    <div style={{
-      width: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      background: theme.background,
-      minHeight: 0,
-      overflow: 'hidden',
-    }}>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        padding: '10px 14px',
-        background: theme.background,
-      }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 21, fontWeight: 900, color: theme.primary, letterSpacing: 0.2 }}>YouJey</div>
-          <div style={{ fontSize: 11, color: theme.textSecondary }}>YouTube inside</div>
-        </div>
-        <button onClick={() => window.open('/#search', '_self')} style={headerBtnStyle} title="Search">
-          <Search size={21} color={theme.primary} />
-        </button>
-        <button onClick={() => window.open('/#library', '_self')} style={{ ...headerBtnStyle, marginLeft: 12 }} title="Library">
-          <Bookmark size={20} color={theme.primary} />
-        </button>
-        <button onClick={() => goSection('settings')} style={{ ...headerBtnStyle, marginLeft: 12 }}>
-          <Settings size={20} color={theme.primary} />
-        </button>
-      </div>
-
-      {loading && videos.length === 0 ? (
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="spinner" style={{ width: 34, height: 34, border: '3px solid rgba(255,255,255,0.2)', borderTopColor: theme.primary, borderRadius: '50%' }} />
-        </div>
-      ) : error && videos.length === 0 ? (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: theme.textSecondary, padding: 30, textAlign: 'center' }}>
-          {error}
-          <button onClick={retry} style={{ marginTop: 14, color: theme.primary, fontWeight: 700, background: 'none', border: 'none' }}>Retry</button>
-        </div>
-      ) : (
-        <div
-          style={{ flex: 1, overflowY: 'auto', paddingBottom: 12 }}
-          onScroll={handleScroll}
-        >
-          <CategoryChips category={category} onSelect={setCategory} theme={theme} />
-
-          <ShortsStrip items={shortsStrip} onClick={onChangeToShorts} theme={theme} />
-
-          <div style={{ fontSize: 15, fontWeight: 800, margin: '16px 14px 8px', color: theme.text }}>
-            {category === 'recommended' ? 'Recommended for you' : `${FALLBACK_CATEGORIES.find((c) => c.id === category)?.label || ''} videos`}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, padding: '0 8px' }}>
-            {videos.map((v) => (
-              <FeedCard key={v.videoId} video={v} isSaved={savedIds.has(v.videoId)} onOpen={openWatch} onToggleSave={toggleSave} theme={theme} />
-            ))}
-          </div>
-
-          {loadingMore && (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 14 }}>
-              <div className="spinner" style={{ width: 24, height: 24, border: '3px solid rgba(255,255,255,0.2)', borderTopColor: theme.primary, borderRadius: '50%' }} />
-            </div>
-          )}
-        </div>
-      )}
-
-      {!!watch && (
-        <WatchModal item={watch} token={token} onClose={closeWatch} related={videos} onNext={openNext} />
-      )}
-    </div>
+    <YoutubeHomeScreenInner
+      token={token}
+      refreshTick={refreshTick}
+      onOpenSettings={() => setScreen('settings')}
+      onChangeToShorts={() => {
+        setRefreshTick((n) => n + 1);
+        setScreen('shorts');
+      }}
+    />
   );
 }
+
+const headerBtnStyle = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex', alignItems: 'center' };
 
 function WatchModal({ item, token, onClose, related, onNext }) {
   const { theme } = useTheme();
   const [showDownload, setShowDownload] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const vid = sanitizeVideoId(item.videoId);
-  const inRoom = false; // Watch Together removed for YouJey
-  const partnerName = '';
-  const partnerOnline = false;
-
-  const onController = useCallback((c) => { /* no-op: no watch together controllers */ }, []);
-  const onUserAction = useCallback((action, position) => { /* no-op */ }, []);
-  const leaveRoom = useCallback(() => { onClose(); }, []);
-  const handleClose = useCallback(() => {
-    onClose();
-  }, [onClose]);
-
-  const isGuest = false;
-  const playerWrapRef = useRef(null);
-  const [fullscreen, setFullscreen] = useState(false);
-
-  useEffect(() => {
-    const onFs = () => setFullscreen(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
-  }, []);
-
-  const toggleFullscreen = useCallback(() => {
-    const el = playerWrapRef.current;
-    if (!el) return;
-    try {
-      if (document.fullscreenElement) { document.exitFullscreen(); return; }
-      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-    } catch (e) {}
-  }, []);
+  const handleClose = useCallback(() => onClose(), [onClose]);
 
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center',
       background: 'rgba(8,5,14,0.72)', padding: 'clamp(8px, 2vw, 20px)',
-    }} className="wt-modal-overlay" onClick={handleClose}>
+    }} onClick={handleClose}>
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
           display: 'flex', flexDirection: 'column', background: theme.background, borderRadius: 14, overflow: 'hidden',
           width: '100%', maxWidth: 980, maxHeight: 'clamp(88vh, 95vh, 100dvh)', boxShadow: theme.frameShadow,
-        }} className="wt-modal-card"
+        }}
       >
         <div style={{ display: 'flex', alignItems: 'center', padding: '10px 12px', gap: 10, background: theme.panelHeader || theme.background, position: 'relative' }}>
           <button onClick={handleClose} style={headerBtnStyle}><X size={22} color={theme.text} /></button>
@@ -160,7 +157,7 @@ function WatchModal({ item, token, onClose, related, onNext }) {
 
           <div style={{ position: 'relative' }}>
             <button
-              onClick={() => { setMenuOpen((o) => !o); setReactOpen(false); setChatOpen(false); }}
+              onClick={() => setMenuOpen((o) => !o)}
               style={{ width: 38, height: 38, borderRadius: 20, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', background: theme.panelBg, color: theme.text }}
               aria-label="Video options"
               title="Video options"
@@ -179,42 +176,16 @@ function WatchModal({ item, token, onClose, related, onNext }) {
               </div>
             )}
           </div>
-
-          <div ref={playerWrapRef} data-wt-player="" style={{ background: '#000', width: '100%', position: 'relative' }}>
-            <style>{`[data-wt-player]:fullscreen .wt-player,[data-wt-player]:fullscreen .wt-player>div{width:100%!important;height:100%!important;aspect-ratio:auto!important}`}</style>
-            {vid ? (
-              <div className="wt-player" style={{ width: '100%' }}>
-                <YoutubePlayer videoId={vid} token={token} poster={thumbnailUrlFor(item)} onController={onController} onUserAction={onUserAction} related={related} onNext={onNext} />
-              </div>
-            ) : (
-              <div style={{ color: theme.textSecondary, textAlign: 'center', padding: 30 }}>Video unavailable</div>
-            )}
-
-            {/* Chat/bubble removed - no Watch Together chat in YouJey */}
-
-            {isGuest && (
-              <div
-                onClick={(e) => e.stopPropagation()}
-                onDoubleClick={toggleFullscreen}
-                title="Only the host controls playback"
-                style={{ position: 'absolute', inset: 0, zIndex: 6, cursor: 'default', background: 'transparent' }}
-              />
-            )
-          }
-
-          {isGuest && (
-            <button
-              onClick={toggleFullscreen}
-              title={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              style={{ position: 'absolute', right: 10, bottom: 10, zIndex: 8, width: 34, height: 34, borderRadius: 18, border: '1px solid rgba(255,255,255,0.6)', background: 'rgba(0,0,0,0.55)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-            >
-              {fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
-            </button>
-          )}
-
-          {/* No partner left message, no guest note - YouJey solo playback */}
         </div>
+
+        <div style={{ background: '#000', width: '100%', position: 'relative' }}>
+          {vid ? (
+            <YoutubePlayer videoId={vid} token={token} poster={thumbnailUrlFor(item)} related={related} onNext={onNext} />
+          ) : (
+            <div style={{ color: theme.textSecondary, textAlign: 'center', padding: 30 }}>Video unavailable</div>
+          )}
+        </div>
+
         {showDownload && vid && (
           <DownloadMenu videoId={vid} token={token} title={item.title} onClose={() => setShowDownload(false)} />
         )}
@@ -222,8 +193,6 @@ function WatchModal({ item, token, onClose, related, onNext }) {
     </div>
   );
 }
-
-const headerBtnStyle = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex', alignItems: 'center' };
 
 function CategoryChips({ category, onSelect, theme }) {
   return (
@@ -316,6 +285,8 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
   const lastFetchAtRef = useRef(0);
   const refreshTickRef = useRef(refreshTick);
   const shortsTickRef = useRef(refreshTick);
+  const shortsFetchedAtRef = useRef(0);
+  const shortsInFlightRef = useRef(false);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -530,7 +501,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
         <button onClick={openLibrary} style={{ ...headerBtnStyle, marginLeft: 12 }} title="Library">
           <Bookmark size={20} color={theme.primary} />
         </button>
-        <button onClick={onOpenSettings} style={{ ...headerBtnStyle, marginLeft: 12 }}>
+        <button onClick={onOpenSettings} style={{ ...headerBtnStyle, marginLeft: 12 }} title="Settings">
           <Settings size={20} color={theme.primary} />
         </button>
       </div>
@@ -542,7 +513,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       ) : error && videos.length === 0 ? (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: theme.textSecondary, padding: 30, textAlign: 'center' }}>
           {error}
-          <button onClick={retry} style={{ marginTop: 14, color: theme.primary, fontWeight: 700, background: 'none', border: 'none' }}>Retry</button>
+          <button onClick={retry} style={{ marginTop: 14, color: theme.primary, fontWeight: 700, background: 'none', border: 'none', cursor: 'pointer' }}>Retry</button>
         </div>
       ) : (
         <div
