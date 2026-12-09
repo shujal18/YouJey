@@ -38,7 +38,7 @@ function VideoTopOverlay({ title, watchTogether = false, onBack, safeTop = 0 }) 
         ) : (
           <View style={styles.backButton} />
         )}
-        <Text style={styles.title} numberOfLines={1}>{title || 'Tojey Player'}</Text>
+        <Text style={styles.title} numberOfLines={1}>{title || 'YouJey Player'}</Text>
         <View style={styles.emptyRight} />
       </View>
 

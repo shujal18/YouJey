@@ -1,6 +1,6 @@
 import { lightTheme, darkTheme, CHAT_COLORS, hexBlend } from './ThemeContext';
 
-export const TojeyColors = {
+export const YouJeyColors = {
   primary: '#6C3CE9',
   primaryDeep: '#7C3AED',
   primaryLight: '#EEE8FF',

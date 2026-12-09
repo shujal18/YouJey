@@ -91,7 +91,7 @@ export function ChatProvider({ socket, currentUser, children, onOpenChat }) {
   const seenIncomingRef = useRef(new Set());
   const loadResolverRef = useRef(null);
   const loadTimerRef = useRef(null);
-  const OFFLINE_KEY = 'tojey_offline_queue';
+  const OFFLINE_KEY = 'youjey_offline_queue';
 
   useEffect(() => {
     try {
@@ -346,9 +346,9 @@ export function ChatProvider({ socket, currentUser, children, onOpenChat }) {
     onWebPushForegroundMessage((data) => {
       if (cancelled) return;
       if (!currentUser) return;
-      if (!data || data.type !== 'tojey_notification') return;
+      if (!data || data.type !== 'youjey_notification') return;
       if (data.receiverId && String(data.receiverId) !== String(currentUser.id)) return;
-      const title = data.title || data.senderName || 'Tojey';
+      const title = data.title || data.senderName || 'YouJey';
       forceNotify(title, previewFromWeb(data) || data.body || '');
     }).then((u) => {
       if (cancelled && typeof u === 'function') u();

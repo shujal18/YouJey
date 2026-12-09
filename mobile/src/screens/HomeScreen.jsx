@@ -62,7 +62,7 @@ export default function HomeScreen({ socket, user, token, setUser, onOpenChat, o
           signal: controller.signal,
         });
         const body = await res.json().catch(() => null);
-        const online = !!res.ok && (!body || body.status === 'running' || body.app === 'Tojey');
+        const online = !!res.ok && (!body || body.status === 'running' || body.app === 'YouJey');
         if (mounted) setServerOnline(online);
       } catch (e) {
         if (mounted) setServerOnline(false);
@@ -473,7 +473,7 @@ export default function HomeScreen({ socket, user, token, setUser, onOpenChat, o
       {tab === 'chats' && (
         <View style={styles.screenWrap}>
           <View style={[styles.header, { backgroundColor: theme.background }]}>
-            <Text style={[styles.title, { color: theme.primaryDeep }]}>Tojey</Text>
+            <Text style={[styles.title, { color: theme.primaryDeep }]}>YouJey</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View
                 style={[styles.serverDot, { backgroundColor: serverOnline ? '#35D07F' : '#E53935' }]}

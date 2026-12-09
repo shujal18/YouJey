@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, DeviceEventEmitter } from 'react-native';
 
-export const SEARCH_HISTORY_KEY = 'tojey_search_history_v1';
-export const WATCH_HISTORY_KEY = 'tojey_watch_history_v1';
-export const RECOMMENDATION_CHANGED_EVENT = 'tojey_recommendation_changed';
+export const SEARCH_HISTORY_KEY = 'youjey_search_history_v1';
+export const WATCH_HISTORY_KEY = 'youjey_watch_history_v1';
+export const RECOMMENDATION_CHANGED_EVENT = 'youjey_recommendation_changed';
 
 const VIDEO_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 const SEARCH_HISTORY_MAX = 12;

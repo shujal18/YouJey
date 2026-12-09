@@ -12,9 +12,9 @@ const FILTERS = [
   { id: 'shorts', label: 'Shorts' },
 ];
 
-const HISTORY_KEY = 'tojey_search_history_v1';
-const WATCH_KEY = 'tojey_watch_history_v1';
-const SAVED_KEY = 'tojey_saved_v2';
+const HISTORY_KEY = 'youjey_search_history_v1';
+const WATCH_KEY = 'youjey_watch_history_v1';
+const SAVED_KEY = 'youjey_saved_v2';
 const HISTORY_MAX = 20;
 
 function readJSON(key, fallback) {

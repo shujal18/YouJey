@@ -1,7 +1,7 @@
 {
-  "name": "tojey-backend",
+  "name": "youjey-backend",
   "version": "1.0.0",
-  "description": "Tojey - Private Chat App Backend",
+  "description": "YouJey - YouTube Video App Backend",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

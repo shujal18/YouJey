@@ -48,7 +48,7 @@ function available() {
 }
 
 function tmpFile(ext) {
-  return path.join(os.tmpdir(), `tojey-mux-${crypto.randomBytes(10).toString('hex')}${ext || ''}`);
+  return path.join(os.tmpdir(), `youjey-mux-${crypto.randomBytes(10).toString('hex')}${ext || ''}`);
 }
 
 async function cleanup(...files) {

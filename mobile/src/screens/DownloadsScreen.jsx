@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, FlatList, Image, StyleSheet, Modal, ActivityIndicator } from 'react-native';
 import Video from 'react-native-video';
-import TojeyVideoPlayer from '../components/video/TojeyVideoPlayer';
+import YouJeyVideoPlayer from '../components/video/YouJeyVideoPlayer';
 import { useVideoSession } from '../services/VideoSessionContext';
 import { useTheme } from '../theme/ThemeContext';
 import { Icon } from '../components/AppIcon';
@@ -172,7 +172,7 @@ function OfflinePlayer({ item, theme, onClose }) {
   return (
     <Modal visible transparent={false} animationType="fade" onRequestClose={onClose}>
       <View style={styles.offlineRoot}>
-        <TojeyVideoPlayer
+        <YouJeyVideoPlayer
           key={`${sourceUri}-${epoch}`}
           source={{ uri: sourceUri }}
           title={item.title}

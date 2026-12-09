@@ -5,8 +5,8 @@
 // user has already watched. The backend turns the seeds into fresh innertube
 // searches and filters out anything in the exclude list.
 
-export const SEARCH_HISTORY_KEY = 'tojey_search_history_v1';
-export const WATCH_HISTORY_KEY = 'tojey_watch_history_v1';
+export const SEARCH_HISTORY_KEY = 'youjey_search_history_v1';
+export const WATCH_HISTORY_KEY = 'youjey_watch_history_v1';
 
 const VIDEO_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 

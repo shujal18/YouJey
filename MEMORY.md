@@ -1,4 +1,4 @@
-# Tojey — Saved Requirements & Product Rules
+# YouJey — Saved Requirements & Product Rules
 
 This file is the project's memory of agreed product behavior. Always read this before
 changing notification, delivery, or chat behavior, and before assuming how the app works.
@@ -21,15 +21,15 @@ changing notification, delivery, or chat behavior, and before assuming how the a
 - Chat messages: Socket.IO only, in-app. No FCM ever for chat messages.
 
 ## Firebase / token invariants
-- Project `tojey-dba45`, Android package `com.tojey`. No hardcoded FCM tokens.
+- Project `youjey-dba45`, Android package `com.youjey`. No hardcoded FCM tokens.
 - Always `messaging().getToken()` fresh; never reuse a cached token. Register on login / boot /
   token refresh. Logout deactivates. Never log raw tokens (mask). Android 6+; POST_NOTIFICATIONS
   only requested conditionally on Android 13+.
 
 ## FCM audit (2026-09-14) — verified chain + actions
 Verified end-to-end (Android config → google-services.json → token gen/refresh/register → Neon
-device_tokens → Admin send → routing). Project `tojey-dba45` matches everywhere; package
-`com.tojey`; channel `tojey-messages` (importance HIGH); POST_NOTIFICATIONS Android-13+ only;
+device_tokens → Admin send → routing). Project `youjey-dba45` matches everywhere; package
+`com.youjey`; channel `youjey-messages` (importance HIGH); POST_NOTIFICATIONS Android-13+ only;
 background handler registered at module scope in index.js; system-rendered FCM notifications for
 `notification`+data so no JS dependency when backgrounded/terminated; UNREGISTERED handled by
 deactivating token (never the user).
@@ -40,7 +40,7 @@ Audit fixes applied (working tree, UNCOMMITTED — user said no push to GitHub):
    `!hasSocket || !receiverForeground`) so background-with-socket users get ONE popup via the app
    (notifee on message:receive) — deployed-app pairing without this = DOUBLE popups for
    backgrounded users. Render deploys from GitHub → needs a push to take effect.
-3. `backend/src/fcm.js`: notification icon `ic_stat_tojey` added to push payload (GMS renders some
+3. `backend/src/fcm.js`: notification icon `ic_stat_youjey` added to push payload (GMS renders some
    pushes only with an icon).
 4. `mobile/App.jsx`: global `message:receive` → showSystemNotification unless reading that chat.
 Also: `google-services.json` is real + UNTRACKED; `.example` was deleted. `tom4.apk` local.

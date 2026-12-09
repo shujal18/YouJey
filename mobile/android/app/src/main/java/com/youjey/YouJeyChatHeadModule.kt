@@ -1,4 +1,4 @@
-package com.tojey
+package com.youjey
 
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -13,9 +13,9 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.net.Uri
 
-class TojeyChatHeadModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+class YouJeyChatHeadModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
-  override fun getName() = "TojeyChatHead"
+  override fun getName() = "YouJeyChatHead"
 
   @ReactMethod
   fun canDrawOverlay(promise: com.facebook.react.bridge.Promise) {
@@ -48,7 +48,7 @@ class TojeyChatHeadModule(private val reactContext: ReactApplicationContext) : R
         false
       }
     }
-    android.util.Log.w("TojeyChatHead", "canDrawOverlay=$can pkg=${ctx.packageName}")
+    android.util.Log.w("YouJeyChatHead", "canDrawOverlay=$can pkg=${ctx.packageName}")
     promise.resolve(can)
   }
 
@@ -117,9 +117,9 @@ class TojeyChatHeadModule(private val reactContext: ReactApplicationContext) : R
             @Suppress("DEPRECATION")
             vib.vibrate(pattern as LongArray, -1)
           }
-          android.util.Log.w("TojeyChatHead", "vibrate pattern=${patternStr}")
+          android.util.Log.w("YouJeyChatHead", "vibrate pattern=${patternStr}")
         } else {
-          android.util.Log.w("TojeyChatHead", "vibrate skipped no vibrator")
+          android.util.Log.w("YouJeyChatHead", "vibrate skipped no vibrator")
         }
       } catch (e: Exception) {
       }

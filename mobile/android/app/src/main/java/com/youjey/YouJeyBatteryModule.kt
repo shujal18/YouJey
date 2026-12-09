@@ -1,4 +1,4 @@
-package com.tojey
+package com.youjey
 
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -10,9 +10,9 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 
-class TojeyBatteryModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+class YouJeyBatteryModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
-  override fun getName() = "TojeyBattery"
+  override fun getName() = "YouJeyBattery"
 
   override fun getConstants(): Map<String, Any> {
     return mapOf(
@@ -28,7 +28,7 @@ class TojeyBatteryModule(private val reactContext: ReactApplicationContext) : Re
       val pm = reactContext.getSystemService(android.content.Context.POWER_SERVICE) as PowerManager
       promise.resolve(pm.isIgnoringBatteryOptimizations(reactContext.packageName))
     } catch (e: Exception) {
-      android.util.Log.w("TojeyBattery", "isIgnoringBatteryOptimizations failed", e)
+      android.util.Log.w("YouJeyBattery", "isIgnoringBatteryOptimizations failed", e)
       promise.resolve(false)
     }
   }
@@ -43,10 +43,10 @@ class TojeyBatteryModule(private val reactContext: ReactApplicationContext) : Re
         )
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         reactContext.startActivity(i)
-        android.util.Log.w("TojeyBattery", "requestIgnoreBatteryOptimizations intent launched")
+        android.util.Log.w("YouJeyBattery", "requestIgnoreBatteryOptimizations intent launched")
       }
     } catch (e: Exception) {
-      android.util.Log.w("TojeyBattery", "requestIgnoreBatteryOptimizations failed", e)
+      android.util.Log.w("YouJeyBattery", "requestIgnoreBatteryOptimizations failed", e)
     }
   }
 }

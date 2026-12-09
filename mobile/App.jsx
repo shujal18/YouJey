@@ -21,16 +21,16 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import BatteryGuideScreen from './src/screens/BatteryGuideScreen';
 import { isAggressiveOem } from './src/services/battery';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
-import { TojeyColors } from './src/theme';
+import { YouJeyColors } from './src/theme';
 import {
   startPush, stopPush, deactivateToken, onForegroundMessage, checkInitialNotification, onNotificationOpened,
   showSystemNotification, onSystemNotificationPressed, checkInitialSystemNotification,
   getDeviceId, nextDeviceSeq,
 } from './src/services/notifications';
 
-const APP_LOCK_KEY = '@tojey_app_lock';
-const APP_LOCK_PIN_KEY = '@tojey_app_lock_pin';
-const BATTERY_GUIDE_SEEN_KEY = '@tojey_battery_guide_seen';
+const APP_LOCK_KEY = '@youjey_app_lock';
+const APP_LOCK_PIN_KEY = '@youjey_app_lock_pin';
+const BATTERY_GUIDE_SEEN_KEY = '@youjey_battery_guide_seen';
 
 function Shell() {
   const { theme, booted: themeBooted } = useTheme();
@@ -288,7 +288,7 @@ function Shell() {
         setIncomingBanner({
           key: `notif-${id || Date.now()}`,
           senderId: payload.senderId,
-          senderName: payload.senderName || 'Tojey',
+          senderName: payload.senderName || 'YouJey',
           senderPic: payload.senderPic || '',
           conversationId: payload.conversationId,
           preview: payload.message || 'You have a new notification',
@@ -308,14 +308,14 @@ function Shell() {
         receiverId: session && session.user ? session.user.id : null,
         conversationId: d.conversationId,
         message: (d.notification && d.notification.message) || '',
-        title: d.sender.displayName || 'Tojey',
+        title: d.sender.displayName || 'YouJey',
         notificationId: d.notification && d.notification.id,
       });
     };
     socket.on('notification:receive', onNotif);
     const unsubFg = onForegroundMessage((p) => {
       if (!session) return;
-      if (p && p.data && p.data.type && p.data.type !== 'tojey_notification') return;
+      if (p && p.data && p.data.type && p.data.type !== 'youjey_notification') return;
       showPush(p);
     });
     return () => {
@@ -397,12 +397,12 @@ function Shell() {
   // Show loading screen during initialization
   if (!booted || !themeBooted) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: TojeyColors.primary, justifyContent: 'center', alignItems: 'center' }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: YouJeyColors.primary, justifyContent: 'center', alignItems: 'center' }}>
         <View style={{ alignItems: 'center' }}>
           <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-            <Icon name="chatbubbles" size={40} color={TojeyColors.primary} />
+            <Icon name="chatbubbles" size={40} color={YouJeyColors.primary} />
           </View>
-          <Text style={{ color: '#fff', fontSize: 24, fontWeight: '700' }}>Tojey</Text>
+          <Text style={{ color: '#fff', fontSize: 24, fontWeight: '700' }}>YouJey</Text>
           <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 8 }}>Loading...</Text>
         </View>
       </SafeAreaView>
@@ -431,7 +431,7 @@ function Shell() {
         <View style={{ width: '100%', maxWidth: 320, backgroundColor: theme.card, borderRadius: 20, padding: 24, borderWidth: 1, borderColor: theme.border }}>
           <Icon name="lock-closed" size={60} color={theme.primary} style={{ alignSelf: 'center', marginBottom: 16 }} />
           <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text, textAlign: 'center', marginBottom: 8 }}>App Lock</Text>
-          <Text style={{ fontSize: 14, color: theme.textSecondary, textAlign: 'center', marginBottom: 24 }}>Enter your PIN to unlock Tojey</Text>
+          <Text style={{ fontSize: 14, color: theme.textSecondary, textAlign: 'center', marginBottom: 24 }}>Enter your PIN to unlock YouJey</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 12, marginBottom: 16 }}>
             {[1, 2, 3, 4].map((i) => (
               <View key={i} style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: lockInput.length >= i ? theme.primary : theme.border, backgroundColor: lockInput.length >= i ? theme.primary : 'transparent' }} />
@@ -455,7 +455,7 @@ function Shell() {
   if (!session) {
     return (
       <>
-        <StatusBar barStyle="light-content" backgroundColor={TojeyColors.primary} />
+        <StatusBar barStyle="light-content" backgroundColor={YouJeyColors.primary} />
         <SafeAreaView style={{ flex: 1 }}>
           <LoginScreen onLogin={handleLogin} />
         </SafeAreaView>
@@ -491,7 +491,7 @@ function Shell() {
   } else if (activeChat) {
     content = (
       <>
-        <StatusBar barStyle="light-content" backgroundColor={TojeyColors.primaryDeep} />
+        <StatusBar barStyle="light-content" backgroundColor={YouJeyColors.primaryDeep} />
         <SafeAreaView style={{ flex: 1 }}>
           <ChatRoomScreen
             key={activeChat.id || activeChat.username || 'active-chat'}
@@ -592,7 +592,7 @@ class RootErrorBoundary extends React.Component {
             </Text>
           )}
           <TouchableOpacity
-            onPress={() => Clipboard.setString(`Tojey error\n\n${msg}\n\n${full}`)}
+            onPress={() => Clipboard.setString(`YouJey error\n\n${msg}\n\n${full}`)}
             style={{ backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10, marginTop: 8 }}
           >
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>Copy error details</Text>

@@ -1,10 +1,10 @@
 /**
- * Tojey backend configuration.
+ * YouJey backend configuration.
  *
  * Set SERVER_URL to your deployed Render backend URL.
- * Current live backend: https://tojey.onrender.com
+ * Current live backend: https://youjey.onrender.com
  */
-export const SERVER_URL = "https://tojey.onrender.com";
+export const SERVER_URL = "https://youjey.onrender.com";
 
 export function absUrl(url) {
   if (url === null || url === undefined) return '';

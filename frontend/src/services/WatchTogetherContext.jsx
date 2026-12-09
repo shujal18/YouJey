@@ -16,7 +16,7 @@
 
 // For YouJey, we keep the core Watch Together room state management
 // but remove all chat/message/reaction functionality that depended on
-// the original Tojey chat product.
+// the original YouJey chat product.
 
 const { USERS } = require('../backend/src/auth'); // Note: this would need the actual backend module
 

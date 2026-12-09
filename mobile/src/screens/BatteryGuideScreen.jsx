@@ -10,109 +10,109 @@ const GUIDES = {
   OPPO: {
     title: 'OPPO / ColorOS',
     steps: [
-      'Open Settings → Apps → App management → Tojey.',
+      'Open Settings → Apps → App management → YouJey.',
       'Turn ON “Allow auto-start”.',
       'Tap “Battery usage” → choose “No restrictions”.',
       'Tap “Notifications” → turn every toggle ON.',
-      'Also check: Settings → Battery → More → Background power management → Tojey → Allow.',
+      'Also check: Settings → Battery → More → Background power management → YouJey → Allow.',
     ],
   },
   REALME: {
     title: 'realme / realme UI',
     steps: [
-      'Open Settings → Apps → App management → Tojey.',
+      'Open Settings → Apps → App management → YouJey.',
       'Turn ON “Allow auto-start”.',
       'Tap “Battery usage” → choose “No restrictions”.',
       'Tap “Notifications” → turn every toggle ON.',
-      'Also check: Settings → Battery → More → Background power management → Tojey → Allow.',
+      'Also check: Settings → Battery → More → Background power management → YouJey → Allow.',
     ],
   },
   VIVO: {
     title: 'vivo / Funtouch OS',
     steps: [
       'Open Settings → Battery → Background power consumption management.',
-      'For Tojey, enable “Allow when locked” and “Allow background activity”.',
-      'Open Settings → More settings → Permissions → Autostart → turn ON for Tojey.',
-      'Tap the “×” on Tojey in iManager one-touch optimisation so it is not cleaned up.',
+      'For YouJey, enable “Allow when locked” and “Allow background activity”.',
+      'Open Settings → More settings → Permissions → Autostart → turn ON for YouJey.',
+      'Tap the “×” on YouJey in iManager one-touch optimisation so it is not cleaned up.',
     ],
   },
   XIAOMI: {
     title: 'Xiaomi / Redmi / POCO (MIUI)',
     steps: [
-      'Open Settings → Apps → Manage apps → Tojey.',
+      'Open Settings → Apps → Manage apps → YouJey.',
       'Turn ON “Autostart”.',
       'Tap “Battery saver” → choose “No restrictions”.',
-      'Open Settings → Notifications → App notifications → Tojey → allow all.',
-      'Optional: in Recents, long-press the Tojey card and tap the lock so it is never cleared.',
+      'Open Settings → Notifications → App notifications → YouJey → allow all.',
+      'Optional: in Recents, long-press the YouJey card and tap the lock so it is never cleared.',
     ],
   },
   HUAWEI: {
     title: 'Huawei (EMUI)',
     steps: [
-      'Open Settings → Battery → Launch → Tojey.',
+      'Open Settings → Battery → Launch → YouJey.',
       'Tap “Manage manually” and enable all toggles.',
-      'Open Settings → Apps → Apps → Tojey → Notifications → allow all.',
-      'Add Tojey to “Protected apps” if your build has it.',
+      'Open Settings → Apps → Apps → YouJey → Notifications → allow all.',
+      'Add YouJey to “Protected apps” if your build has it.',
     ],
   },
   HONOR: {
     title: 'Honor (Magic UI)',
     steps: [
-      'Open Settings → Battery → Launch → Tojey.',
+      'Open Settings → Battery → Launch → YouJey.',
       'Tap “Manage manually” and enable all toggles.',
-      'Open Settings → Apps → Apps → Tojey → Notifications → allow all.',
-      'Add Tojey to the protected / auto-launch list if your build has it.',
+      'Open Settings → Apps → Apps → YouJey → Notifications → allow all.',
+      'Add YouJey to the protected / auto-launch list if your build has it.',
     ],
   },
   TRANSSION: {
     title: 'Tecno / Infinix / iTel',
     steps: [
-      'Open Settings → Apps → Tojey → “Allow auto-start”.',
-      'Open Settings → Battery → App power consumption → allow background for Tojey.',
-      'In “Phone Manager”, exclude Tojey from one-touch optimisation.',
-      'Open Settings → Apps → Tojey → Notifications → allow all.',
+      'Open Settings → Apps → YouJey → “Allow auto-start”.',
+      'Open Settings → Battery → App power consumption → allow background for YouJey.',
+      'In “Phone Manager”, exclude YouJey from one-touch optimisation.',
+      'Open Settings → Apps → YouJey → Notifications → allow all.',
     ],
   },
   SAMSUNG: {
     title: 'Samsung (One UI)',
     steps: [
-      'Open Settings → Apps → Tojey → Battery → choose “Unrestricted”.',
+      'Open Settings → Apps → YouJey → Battery → choose “Unrestricted”.',
       'Open Settings → Battery and device care → Background usage limits.',
-      'In “Never sleeping apps”, add Tojey.',
-      'Open Settings → Apps → Tojey → Notifications → allow all.',
+      'In “Never sleeping apps”, add YouJey.',
+      'Open Settings → Apps → YouJey → Notifications → allow all.',
     ],
   },
   ONEPLUS: {
     title: 'OnePlus',
     steps: [
-      'Open Settings → Apps → Tojey → Battery → choose “Unrestricted”.',
-      'Open Settings → Apps → Tojey → Notifications → allow all.',
+      'Open Settings → Apps → YouJey → Battery → choose “Unrestricted”.',
+      'Open Settings → Apps → YouJey → Notifications → allow all.',
       'If your OnePlus runs ColorOS-based software, also follow the OPPO steps (Allow auto-start).',
     ],
   },
   ASUS: {
     title: 'ASUS',
     steps: [
-      'Open Settings → Apps & notifications → Tojey → Battery → “Unrestricted”.',
-      'Open Settings → Apps → Tojey → Notifications → allow all.',
+      'Open Settings → Apps & notifications → YouJey → Battery → “Unrestricted”.',
+      'Open Settings → Apps → YouJey → Notifications → allow all.',
       'Make sure the app is not in the auto-cleanup list of the battery supervisor.',
     ],
   },
   GENERIC: {
     title: 'Standard Android',
     steps: [
-      'Tap “Allow background activity” above (or do it in Settings → Apps → Tojey → Battery).',
-      'Open Settings → Apps → Tojey → Notifications → turn every toggle ON.',
-      'Open Settings → Apps → Tojey → Battery → choose “Unrestricted”.',
-      'Never press “Force stop” for Tojey or “Optimize” its battery — that blocks notifications until you reopen the app.',
+      'Tap “Allow background activity” above (or do it in Settings → Apps → YouJey → Battery).',
+      'Open Settings → Apps → YouJey → Notifications → turn every toggle ON.',
+      'Open Settings → Apps → YouJey → Battery → choose “Unrestricted”.',
+      'Never press “Force stop” for YouJey or “Optimize” its battery — that blocks notifications until you reopen the app.',
     ],
   },
   NOKIA: {
     title: 'Nokia (Android One)',
     steps: [
-      'Tap “Allow background activity” above (or do it in Settings → Apps → Tojey → Battery).',
-      'Open Settings → Apps → Tojey → Notifications → turn every toggle ON.',
-      'Never press “Force stop” for Tojey or “Optimize” its battery.',
+      'Tap “Allow background activity” above (or do it in Settings → Apps → YouJey → Battery).',
+      'Open Settings → Apps → YouJey → Notifications → turn every toggle ON.',
+      'Never press “Force stop” for YouJey or “Optimize” its battery.',
     ],
   },
 };
@@ -165,12 +165,12 @@ export default function BatteryGuideScreen({ onClose }) {
             <Icon name={allowed ? 'checkmark-circle' : 'warning'} size={30} color={allowed ? '#2E9E5B' : theme.danger} />
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={[styles.statusTitle, { color: theme.text }]}>
-                {allowed ? 'Background delivery is allowed' : 'Battery saving may block Tojey'}
+                {allowed ? 'Background delivery is allowed' : 'Battery saving may block YouJey'}
               </Text>
               <Text style={[styles.statusBody, { color: theme.textSecondary }]}>
                 {allowed
-                  ? 'Tojey is exempted from battery optimization, so notifications arrive even when the app is closed.'
-                  : 'To receive pop-ups when Tojey is closed, allow background activity and auto-start (steps below).'}
+                  ? 'YouJey is exempted from battery optimization, so notifications arrive even when the app is closed.'
+                  : 'To receive pop-ups when YouJey is closed, allow background activity and auto-start (steps below).'}
               </Text>
             </View>
           </View>
@@ -200,7 +200,7 @@ export default function BatteryGuideScreen({ onClose }) {
           <View style={[styles.noteCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Icon name="notifications-outline" size={20} color={theme.primary} />
             <Text style={[styles.noteText, { color: theme.textSecondary }]}>
-              Your Android also has an “Allow notifications” switch. Settings → Apps → Tojey → Notifications must be ON for any pop-up to appear.
+              Your Android also has an “Allow notifications” switch. Settings → Apps → YouJey → Notifications must be ON for any pop-up to appear.
             </Text>
           </View>
         )}
@@ -226,7 +226,7 @@ export default function BatteryGuideScreen({ onClose }) {
         <Text style={[styles.sectionTitle, { color: theme.primary }]}>How to test</Text>
         <View style={[styles.stepsCard, { backgroundColor: theme.card }]}>
           <Text style={[styles.testText, { color: theme.textSecondary }]}>
-            Close Tojey (from Recents or turn the screen off), then have a friend send you a message. If it pops up, everything works. The notification is shown by Android itself, so the app does not need to run.
+            Close YouJey (from Recents or turn the screen off), then have a friend send you a message. If it pops up, everything works. The notification is shown by Android itself, so the app does not need to run.
           </Text>
         </View>
       </ScrollView>

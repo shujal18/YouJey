@@ -94,7 +94,7 @@ export default function SettingsScreen({ user, token, onBack, onLogout, setUser,
           }
           if (data.user) {
             setUser(data.user);
-            await AsyncStorage.setItem('@tojey_user', JSON.stringify(data.user));
+            await AsyncStorage.setItem('@youjey_user', JSON.stringify(data.user));
             alert('Profile picture updated successfully!');
           }
         } catch (e) {

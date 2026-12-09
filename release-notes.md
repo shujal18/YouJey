@@ -68,7 +68,7 @@ const refreshLocks = new Map(); // "refresh:category" → Promise
 - `CREATE INDEX idx_reels_cache_availability`
 
 **Preserved (unrelated to Reels):**
-- `stored_media` table for local Tojey media
+- `stored_media` table for local YouJey media
 - All chat, user, message, FCM, notification tables
 
 ---
@@ -128,7 +128,7 @@ Already compatible with new API response format:
 
 ### APK
 
-- `tojey-v1.8.0-fixed.apk` (109 MB) - Release build
+- `youjey-v1.8.0-fixed.apk` (109 MB) - Release build
 - Android 6.0+ (API 23) compatible
 - All existing features preserved (Chat, FCM, Auth, Media, Local Media)
 

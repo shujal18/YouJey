@@ -1,4 +1,4 @@
-// Web Push (FCM) for the Tojey web app.
+// Web Push (FCM) for the YouJey web app.
 //
 // The browser subscribes through the Firebase JS SDK (@firebase/messaging) using the
 // public VAPID key, producing a real FCM web registration token that the backend stores
@@ -19,10 +19,10 @@ let configPromise = null;
 // this "device" foreground/background and route FCM vs Socket.IO per device.
 export function getWebDeviceId() {
   try {
-    let d = localStorage.getItem('tojey-web-device');
+    let d = localStorage.getItem('youjey-web-device');
     if (!d) {
       d = 'web-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
-      localStorage.setItem('tojey-web-device', d);
+      localStorage.setItem('youjey-web-device', d);
     }
     return d;
   } catch (e) {
@@ -124,7 +124,7 @@ export async function stopWebPush(token) {
   } catch (e) {}
 }
 
-// Foreground data-message listener (FCM tojey_chat/tojey_nudge/tojey_notification arriving
+// Foreground data-message listener (FCM youjey_chat/youjey_nudge/youjey_notification arriving
 // via onMessage). Returns an unsubscribe function.
 export async function onWebPushForegroundMessage(handler) {
   try {

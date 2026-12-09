@@ -3,7 +3,7 @@ import { absUrl } from '../config';
 
 const Native = (() => {
   try {
-    return Platform.OS === 'android' ? NativeModules.TojeyMedia || null : null;
+    return Platform.OS === 'android' ? NativeModules.YouJeyMedia || null : null;
   } catch (e) {
     return null;
   }

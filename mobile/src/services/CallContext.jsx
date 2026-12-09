@@ -117,12 +117,12 @@ export function CallProvider({ socket, currentUser, children }) {
     if (!callId || !targetUserId || !socket || !socket.connected) return;
     const clientId = `call-${callId}-${suffix}`;
     socket.emit('message:send', { otherUserId: targetUserId, type: 'CALL', content, clientId }, (ack) => {
-      if (ack && ack.ok && ack.message) DeviceEventEmitter.emit('tojey:call-message', ack.message);
+      if (ack && ack.ok && ack.message) DeviceEventEmitter.emit('youjey:call-message', ack.message);
     });
   }, [socket]);
 
   const notify = useCallback((message) => {
-    DeviceEventEmitter.emit('tojey:call-toast', message);
+    DeviceEventEmitter.emit('youjey:call-toast', message);
   }, []);
 
   const teardown = useCallback(() => {

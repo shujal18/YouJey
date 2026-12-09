@@ -6,17 +6,17 @@ const API = import.meta.env.VITE_API_URL || '';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    const raw = localStorage.getItem('tojey-user');
+    const raw = localStorage.getItem('youjey-user');
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === 'object' ? parsed : null;
     } catch (e) {
-      try { localStorage.removeItem('tojey-user'); } catch (e2) {}
+      try { localStorage.removeItem('youjey-user'); } catch (e2) {}
       return null;
     }
   });
-  const [token, setToken] = useState(() => localStorage.getItem('tojey-token') || '');
+  const [token, setToken] = useState(() => localStorage.getItem('youjey-token') || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -36,8 +36,8 @@ export function AuthProvider({ children }) {
       }
       setToken(data.token);
       setUser(data.user);
-      localStorage.setItem('tojey-token', data.token);
-      localStorage.setItem('tojey-user', JSON.stringify(data.user));
+      localStorage.setItem('youjey-token', data.token);
+      localStorage.setItem('youjey-user', JSON.stringify(data.user));
       return true;
     } catch (e) {
       setError('Cannot reach server. Is the backend running?');
@@ -50,13 +50,13 @@ export function AuthProvider({ children }) {
   function logout() {
     setUser(null);
     setToken('');
-    localStorage.removeItem('tojey-token');
-    localStorage.removeItem('tojey-user');
+    localStorage.removeItem('youjey-token');
+    localStorage.removeItem('youjey-user');
   }
 
   function setUserData(updatedUser) {
     setUser(updatedUser);
-    localStorage.setItem('tojey-user', JSON.stringify(updatedUser));
+    localStorage.setItem('youjey-user', JSON.stringify(updatedUser));
   }
 
   return (

@@ -12,7 +12,7 @@ export default function VideoMiniPlayer({ title, playing, onToggle, onClose, onE
           {children}
         </TouchableOpacity>
         <TouchableOpacity style={styles.info} onPress={onExpand} accessibilityLabel="Reopen video player">
-          <Text style={styles.title} numberOfLines={2}>{title || 'Tojey Player'}</Text>
+          <Text style={styles.title} numberOfLines={2}>{title || 'YouJey Player'}</Text>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${Math.min(100, Math.max(0, progress * 100))}%` }]} />
           </View>

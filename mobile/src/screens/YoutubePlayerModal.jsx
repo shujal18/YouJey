@@ -15,7 +15,7 @@ import {
 import { useTheme } from '../theme/ThemeContext';
 import { Icon } from '../components/AppIcon';
 import Toast from '../components/Toast';
-import TojeyVideoPlayer from '../components/video/TojeyVideoPlayer';
+import YouJeyVideoPlayer from '../components/video/YouJeyVideoPlayer';
 import { VIDEO_ACCENT } from '../components/video/videoConfig';
 import { fs } from '../utils/size';
 import { thumbUrl } from '../services/downloadsStore';
@@ -421,7 +421,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
           styles.videoWrap,
           fullscreen ? styles.videoWrapFullscreen : { height: theaterHeight },
         ]}>
-          <TojeyVideoPlayer
+          <YouJeyVideoPlayer
             ref={playerRef}
             style={styles.video}
             fullscreen={fullscreen}

@@ -2,7 +2,7 @@ import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 
 const Native = (() => {
   try {
-    return NativeModules.TojeyPip || null;
+    return NativeModules.YouJeyPip || null;
   } catch (e) {
     return null;
   }
@@ -28,6 +28,6 @@ export async function enterPip(width = 16, height = 9, playing = true) {
 
 export function onPipAction(handler) {
   if (Platform.OS !== 'android' || typeof handler !== 'function') return () => {};
-  const subscription = DeviceEventEmitter.addListener('TojeyPipAction', handler);
+  const subscription = DeviceEventEmitter.addListener('YouJeyPipAction', handler);
   return () => subscription.remove();
 }

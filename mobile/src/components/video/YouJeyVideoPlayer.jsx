@@ -28,7 +28,7 @@ import useVideoRecovery from '../../hooks/useVideoRecovery';
 import { enterPip, onPipAction, pipSupported } from '../../services/pip';
 import { lockOrientation, setImmersive, unlockOrientation } from '../../services/orientation';
 import { resetWindowBrightness, setWindowBrightness } from '../../services/brightness';
-import TojeyVideoControls from './TojeyVideoControls';
+import YouJeyVideoControls from './YouJeyVideoControls';
 import VideoCenterOverlay from './VideoCenterOverlay';
 import VideoGestureOverlay from './VideoGestureOverlay';
 import VideoSettingsSheet from './VideoSettingsSheet';
@@ -95,7 +95,7 @@ const VideoSurface = memo(function VideoSurface({
   );
 });
 
-const TojeyVideoPlayer = forwardRef(function TojeyVideoPlayer({
+const YouJeyVideoPlayer = forwardRef(function YouJeyVideoPlayer({
   source,
   title,
   style,
@@ -717,7 +717,7 @@ const TojeyVideoPlayer = forwardRef(function TojeyVideoPlayer({
           {state.locked || !sourceUri ? null : <VideoGestureOverlay panHandlers={panHandlers} />}
           {controlsAllowed ? (
             <>
-              <TojeyVideoControls
+              <YouJeyVideoControls
                 visible={state.controlsVisible && !state.locked}
                 compact={compact}
                 safeTop={safeTop}
@@ -839,4 +839,4 @@ const styles = StyleSheet.create({
   infoText: { color: VIDEO_ACCENT, fontSize: fs(12), fontWeight: '800' },
 });
 
-export default TojeyVideoPlayer;
+export default YouJeyVideoPlayer;

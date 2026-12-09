@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 
-echo "🟣 Tojey deployment prep"
+echo "🟣 YouJey deployment prep"
 echo "========================="
 
 # 1. Install all deps

@@ -110,7 +110,7 @@ async function sendPush({ tokens, notification, data }) {
         ...(notification
           ? {
               notification: {
-                channelId: 'tojey-messages',
+                channelId: 'youjey-messages',
                 sound: 'default',
                 priority: 'high',
                 defaultVibrateTimings: true,
@@ -118,14 +118,14 @@ async function sendPush({ tokens, notification, data }) {
                 // Android-specific fields must live under android.notification. Putting
                 // icon in the generic FCM notification object makes the Admin SDK reject
                 // the message on some versions. Without an icon, Google Play services on
-                // many devices silently drops the notification. ic_stat_tojey exists in
+                // many devices silently drops the notification. ic_stat_youjey exists in
                 // the APK and is what the app's own notifier uses, so it is resolvable.
-                icon: 'ic_stat_tojey',
+                icon: 'ic_stat_youjey',
                 // NOTE: there is no "category" field in FCM's android.notification
                 // (that is an iOS APNS concept). Sending it makes FCM reject the whole
                 // message with messaging/invalid-argument and drops the notification.
                 // Message-category behavior for DND comes from the HIGH-importance
-                // 'tojey-messages' channel, which the app creates natively.
+                // 'youjey-messages' channel, which the app creates natively.
               },
             }
           : {}),

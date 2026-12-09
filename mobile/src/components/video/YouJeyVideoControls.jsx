@@ -5,7 +5,7 @@ import VideoBottomBar from './VideoBottomBar';
 import { videoStyles } from './videoStyles';
 import { CONTROL_HIDE_MS, CONTROL_SHOW_MS } from './videoConfig';
 
-export default function TojeyVideoControls({ visible, compact, safeTop = 0, safeBottom = 8, ...props }) {
+export default function YouJeyVideoControls({ visible, compact, safeTop = 0, safeBottom = 8, ...props }) {
   const opacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
 
   useEffect(() => {

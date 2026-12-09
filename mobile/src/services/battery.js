@@ -1,6 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
 
-const Mod = NativeModules.TojeyBattery;
+const Mod = NativeModules.YouJeyBattery;
 
 const rawManufacturer = (Mod && Mod.manufacturer ? String(Mod.manufacturer) : '').toLowerCase();
 const rawModel = (Mod && Mod.model ? String(Mod.model) : '');

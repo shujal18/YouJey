@@ -1,4 +1,4 @@
-package com.tojey
+package com.youjey
 
 import android.app.Application
 import android.app.NotificationChannel
@@ -70,12 +70,12 @@ class MainApplication : Application(), ReactApplication {
       object : DefaultReactNativeHost(this) {
         override fun getPackages(): List<ReactPackage> {
           val list = PackageList(this).packages.toMutableList()
-          list.add(TojeyChatHeadPackage())
-          list.add(TojeyBatteryPackage())
-          list.add(TojeyPipPackage())
-          list.add(TojeyBrightnessPackage())
-          list.add(TojeyOrientationPackage())
-          list.add(TojeyMediaPackage())
+          list.add(YouJeyChatHeadPackage())
+          list.add(YouJeyBatteryPackage())
+          list.add(YouJeyPipPackage())
+          list.add(YouJeyBrightnessPackage())
+          list.add(YouJeyOrientationPackage())
+          list.add(YouJeyMediaPackage())
           return list
         }
 
@@ -102,23 +102,23 @@ class MainApplication : Application(), ReactApplication {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       try {
         val nm = getSystemService(NotificationManager::class.java)
-        val existing = nm.getNotificationChannel("tojey-messages")
+        val existing = nm.getNotificationChannel("youjey-messages")
         // If an OLDER build created this channel at default/low importance, Android 8+
         // will never promote it on its own and heads-up popups + sound stay silent.
         // Delete it once so it is re-created at IMPORTANCE_HIGH below.
         if (existing != null && existing.importance < NotificationManager.IMPORTANCE_HIGH) {
           try {
-            nm.deleteNotificationChannel("tojey-messages")
+            nm.deleteNotificationChannel("youjey-messages")
           } catch (ignored: Exception) {
           }
         }
-        if (nm.getNotificationChannel("tojey-messages") == null) {
+        if (nm.getNotificationChannel("youjey-messages") == null) {
           val ch = NotificationChannel(
-            "tojey-messages",
+            "youjey-messages",
             "Chat notifications",
             NotificationManager.IMPORTANCE_HIGH
           )
-          ch.description = "New Tojey chat messages"
+          ch.description = "New YouJey chat messages"
           ch.enableVibration(true)
           try {
             ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), null)

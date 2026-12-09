@@ -1,10 +1,10 @@
-/* Tojey web-push service worker (compat source).
+/* YouJey web-push service worker (compat source).
  * Generated from this template at build time by scripts/gen-sw.mjs which injects the
  * Firebase web messaging sender id (__MESSAGING_SENDER_ID__). The generated file is
  * written to public/firebase-messaging-sw.js and copied verbatim into dist/ by Vite.
  *
  * Uses the Firebase compat CDN bundles so this worker needs no bundling. It receives
- * FCM data-only pushes (only type tojey_notification, from the explicit "Send
+ * FCM data-only pushes (only type youjey_notification, from the explicit "Send
  * Notification" option) and renders the system notification itself; clicking it
  * re-opens the exact conversation (?chat=<id>).
  */
@@ -26,8 +26,8 @@ messaging.onBackgroundMessage((payload) => {
   const data = payload.data || {};
   // Chat messages and nudges already show up inline in the app. Only the
   // explicit "Send Notification" action should raise a system notification.
-  if (data.type && data.type !== 'tojey_notification') return;
-  const title = data.senderName || data.title || 'Tojey';
+  if (data.type && data.type !== 'youjey_notification') return;
+  const title = data.senderName || data.title || 'YouJey';
   let body = data.body || 'New message';
   if (!body) {
     const label = mediaLabel(data.msgType);
@@ -36,7 +36,7 @@ messaging.onBackgroundMessage((payload) => {
   const senderId = data.senderId || '';
   self.registration.showNotification(title, {
     body,
-    tag: data.conversationId ? 'tojey-' + data.conversationId : 'tojey',
+    tag: data.conversationId ? 'youjey-' + data.conversationId : 'youjey',
     renotify: false,
     data: {
       senderId,

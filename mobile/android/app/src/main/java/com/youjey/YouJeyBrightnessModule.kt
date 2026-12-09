@@ -1,13 +1,13 @@
-package com.tojey
+package com.youjey
 
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import android.view.WindowManager
 
-class TojeyBrightnessModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+class YouJeyBrightnessModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
-  override fun getName() = "TojeyBrightness"
+  override fun getName() = "YouJeyBrightness"
 
   @ReactMethod
   fun setBrightness(value: Double) {
@@ -17,7 +17,7 @@ class TojeyBrightnessModule(private val reactContext: ReactApplicationContext) :
       params.screenBrightness = value.toFloat().coerceIn(0.01f, 1f)
       activity.window.attributes = params
     } catch (e: Exception) {
-      android.util.Log.w("TojeyBrightness", "setBrightness failed", e)
+      android.util.Log.w("YouJeyBrightness", "setBrightness failed", e)
     }
   }
 
@@ -29,7 +29,7 @@ class TojeyBrightnessModule(private val reactContext: ReactApplicationContext) :
       params.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
       activity.window.attributes = params
     } catch (e: Exception) {
-      android.util.Log.w("TojeyBrightness", "resetBrightness failed", e)
+      android.util.Log.w("YouJeyBrightness", "resetBrightness failed", e)
     }
   }
 }

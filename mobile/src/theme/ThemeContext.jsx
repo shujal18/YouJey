@@ -58,7 +58,7 @@ export const darkTheme = {
   readBlue: '#A5D6FF',
 };
 
-const THEME_KEY = '@tojey_theme';
+const THEME_KEY = '@youjey_theme';
 
 export function ThemeProvider({ children }) {
   const [mode, setMode] = useState('dark');

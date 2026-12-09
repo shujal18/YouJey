@@ -11,14 +11,14 @@ export default function SettingsScreen({ onLogout, onBack }) {
   const { theme, mode, setMode } = useTheme();
   const { user, token, setUser } = useAuth();
   const { wallpaper, setWallpaper } = useChat();
-  const [fontSize, setFontSize] = useState(() => parseInt(localStorage.getItem('tojey-font') || '16'));
+  const [fontSize, setFontSize] = useState(() => parseInt(localStorage.getItem('youjey-font') || '16'));
   const [showWallpapers, setShowWallpapers] = useState(false);
   const [chatColor, setChatColorState] = useState(getChatColor());
   const fileRef = useRef(null);
 
   const setFont = (v) => {
     setFontSize(v);
-    localStorage.setItem('tojey-font', v);
+    localStorage.setItem('youjey-font', v);
   };
 
   const pickColor = (c) => {
@@ -204,7 +204,7 @@ export default function SettingsScreen({ onLogout, onBack }) {
           <LogOut size={18} /> Log Out
         </button>
         <div style={{ color: theme.textSecondary, fontSize: 13, marginTop: 20 }}>
-          Tojey · Private Chat · v1.19.2
+          YouJey · Video App · v1.19.2
         </div>
       </div>
       </div>

@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'tojey-secret-key';
+const JWT_SECRET = process.env.JWT_SECRET || 'youjey-secret-key';
 
 const USERS = {
   tom: { username: 'tom', password: 'tom4', displayName: 'Tom' },

@@ -112,14 +112,14 @@ export const chatColors = ['#6C3CE9', '#4E22B8', '#D81B60', '#E53935', '#F4511E'
 
 export function getChatColor() {
   try {
-    return localStorage.getItem('tojey-chat-color') || '#6C3CE9';
+    return localStorage.getItem('youjey-chat-color') || '#6C3CE9';
   } catch (e) {
     return '#6C3CE9';
   }
 }
 
 export function setChatColor(c) {
-  try { localStorage.setItem('tojey-chat-color', c); } catch (e) {}
+  try { localStorage.setItem('youjey-chat-color', c); } catch (e) {}
 }
 
 export function hexToRgb(hex) {

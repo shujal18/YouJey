@@ -183,8 +183,8 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
   useEffect(() => { speedRef.current = speed; }, [speed]);
 
   useEffect(() => {
-    const savedQuality = localStorage.getItem('tojey_reels_quality') || 'auto';
-    const savedSpeed = Number(localStorage.getItem('tojey_reels_speed') || '1');
+    const savedQuality = localStorage.getItem('youjey_reels_quality') || 'auto';
+    const savedSpeed = Number(localStorage.getItem('youjey_reels_speed') || '1');
     setQuality(QUALITY_OPTIONS.some((q) => q.value === savedQuality) ? savedQuality : 'auto');
     setSpeed(SPEED_OPTIONS.includes(savedSpeed) ? savedSpeed : 1);
   }, []);
@@ -576,7 +576,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
 
   const selectQuality = useCallback((value) => {
     setQuality(value);
-    localStorage.setItem('tojey_reels_quality', value);
+    localStorage.setItem('youjey_reels_quality', value);
     qualityRef.current = value;
     loadedVideoIdBySlotRef.current = [null, null];
     nativeBrokenRef.current = ytEgressBlocked();
@@ -587,7 +587,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
 
   const selectSpeed = useCallback((value) => {
     setSpeed(value);
-    localStorage.setItem('tojey_reels_speed', String(value));
+    localStorage.setItem('youjey_reels_speed', String(value));
     speedRef.current = value;
     playerElsRef.current.forEach((el) => { if (el) el.playbackRate = value; });
     setSettingsOpen(false);

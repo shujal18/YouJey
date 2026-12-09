@@ -15,8 +15,8 @@ import { getProxyPlayback } from './ytPlayback';
 let authToken = '';
 export function setAuthToken(t) { authToken = t || ''; }
 
-const MANIFEST_KEY = 'tojey_downloads_v1';
-const DIR = `${RNFetchBlob.fs.dirs.DocumentDir}/tojey-downloads/`;
+const MANIFEST_KEY = 'youjey_downloads_v1';
+const DIR = `${RNFetchBlob.fs.dirs.DocumentDir}/youjey-downloads/`;
 const CHUNK = 1024 * 1024;
 
 let manifest = [];

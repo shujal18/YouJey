@@ -1,4 +1,4 @@
-package com.tojey
+package com.youjey
 
 import android.content.ContentValues
 import android.graphics.Bitmap
@@ -17,11 +17,11 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
-class TojeyMediaModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+class YouJeyMediaModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
   private val executor = Executors.newSingleThreadExecutor()
 
-  override fun getName() = "TojeyMedia"
+  override fun getName() = "YouJeyMedia"
 
   @ReactMethod
   fun getVideoThumbnail(path: String, promise: Promise) {
@@ -73,7 +73,7 @@ class TojeyMediaModule(private val reactContext: ReactApplicationContext) : Reac
         if (width <= 0) width = frame!!.width
         if (height <= 0) height = frame!!.height
 
-        val dir = File(reactContext.cacheDir, "tojey-thumbs")
+        val dir = File(reactContext.cacheDir, "youjey-thumbs")
         if (!dir.exists() && !dir.mkdirs()) {
           resolve(promise, null)
           return@execute
@@ -122,8 +122,8 @@ class TojeyMediaModule(private val reactContext: ReactApplicationContext) : Reac
             else -> throw IllegalArgumentException("Unsupported media kind")
           }
           val relativePath = when (kind) {
-            "video" -> "${Environment.DIRECTORY_MOVIES}/Tojey"
-            else -> "${Environment.DIRECTORY_PICTURES}/Tojey"
+            "video" -> "${Environment.DIRECTORY_MOVIES}/YouJey"
+            else -> "${Environment.DIRECTORY_PICTURES}/YouJey"
           }
           val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
@@ -144,7 +144,7 @@ class TojeyMediaModule(private val reactContext: ReactApplicationContext) : Reac
           val publicDir = Environment.getExternalStoragePublicDirectory(
             if (kind == "video") Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
           )
-          val dir = File(publicDir, "Tojey")
+          val dir = File(publicDir, "YouJey")
           if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Could not create save folder")
           val dest = File(dir, displayName)
           src.copyTo(dest, overwrite = true)

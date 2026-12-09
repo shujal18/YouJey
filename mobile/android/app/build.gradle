@@ -16,14 +16,14 @@ apply from: file("../../node_modules/@react-native-community/cli-platform-androi
  * Firebase Cloud Messaging.
  *
  * google-services.json comes from the user's Firebase project. It contains the API keys and
- * app credentials for THIS project only. Starting a chat app without Firebase configured
+ * app credentials for THIS project only. Starting the app without Firebase configured
  * would silently ship a build with broken notifications, so instead of conditionally
  * skipping Firebase, fail the build with a clear message when the file is missing.
  */
 if (!file('google-services.json').exists()) {
     throw new GradleException(
         'google-services.json is missing from mobile/android/app/. ' +
-        'Download it from Firebase Console (Project settings -> Your apps -> Tojey -> ' +
+        'Download it from Firebase Console (Project settings -> Your apps -> YouJey -> ' +
         'google-services.json) before building, otherwise the APK would be built WITHOUT ' +
         'Firebase/FCM configuration.'
     )
@@ -51,9 +51,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "com.tojey"
+    namespace "com.youjey"
     defaultConfig {
-        applicationId "com.tojey"
+        applicationId "com.youjey"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 50

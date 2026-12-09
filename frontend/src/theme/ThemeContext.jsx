@@ -4,10 +4,10 @@ import { getTheme, lightTheme, darkTheme } from '../theme';
 const ThemeContext = createContext();
 
 export function ThemeProvider({ children }) {
-  const [mode, setMode] = useState(() => localStorage.getItem('tojey-theme') || 'system');
+  const [mode, setMode] = useState(() => localStorage.getItem('youjey-theme') || 'system');
 
   useEffect(() => {
-    localStorage.setItem('tojey-theme', mode);
+    localStorage.setItem('youjey-theme', mode);
   }, [mode]);
 
   const theme = getTheme(mode);

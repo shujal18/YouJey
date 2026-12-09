@@ -1,6 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
 
-const Native = NativeModules.TojeyOrientation;
+const Native = NativeModules.YouJeyOrientation;
 
 export function orientationSupported() {
   return Platform.OS === 'android' && !!Native;

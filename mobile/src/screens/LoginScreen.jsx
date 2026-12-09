@@ -11,7 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { login } from '../services/auth';
-import { TojeyColors } from '../theme';
+import { YouJeyColors } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { Icon } from '../components/AppIcon';
 
@@ -45,8 +45,8 @@ export default function LoginScreen({ onLogin }) {
           <View style={[styles.logo, { backgroundColor: theme.primary }]}>
             <Icon name="chatbubbles" size={40} color="#fff" />
           </View>
-          <Text style={[styles.appName, { color: theme.primaryDeep }]}>Tojey</Text>
-          <Text style={[styles.tagline, { color: theme.textSecondary }]}>Private one-to-one messaging</Text>
+          <Text style={[styles.appName, { color: theme.primaryDeep }]}>YouJey</Text>
+          <Text style={[styles.tagline, { color: theme.textSecondary }]}>YouTube videos, Shorts & downloads</Text>
         </View>
 
         <View style={[styles.card, { backgroundColor: theme.card }]}>

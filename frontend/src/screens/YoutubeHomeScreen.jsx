@@ -20,7 +20,7 @@ const FALLBACK_CATEGORIES = [
   { id: 'news', label: 'News' },
 ];
 
-const SAVED_KEY = 'tojey_saved_v2';
+const SAVED_KEY = 'youjey_saved_v2';
 const FEED_TTL = 5 * 60 * 1000;
 const SHORTS_TTL = 10 * 60 * 1000;
 const SIGNALS_TTL = 20 * 1000;
@@ -808,5 +808,5 @@ const styles = StyleSheet.create({
   shortsThumb: { width: 92, height: 126, borderRadius: 10, backgroundColor: '#000' },
 });
 
-// Remove the old Tojey brand reference from header
-// Brand now shows "YouJey" instead of "Tojey"
+// Remove the old YouJey brand reference from header
+// Brand now shows "YouJey" instead of "YouJey"

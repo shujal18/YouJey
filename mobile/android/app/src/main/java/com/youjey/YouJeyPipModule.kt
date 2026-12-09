@@ -1,4 +1,4 @@
-package com.tojey
+package com.youjey
 
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -8,9 +8,9 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 
-class TojeyPipModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+class YouJeyPipModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
-  override fun getName() = "TojeyPip"
+  override fun getName() = "YouJeyPip"
 
   @ReactMethod
   fun isSupported(promise: Promise) {
@@ -21,7 +21,7 @@ class TojeyPipModule(private val reactContext: ReactApplicationContext) : ReactC
         activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
       promise.resolve(supported)
     } catch (e: Throwable) {
-      android.util.Log.w("TojeyPip", "isSupported failed", e)
+      android.util.Log.w("YouJeyPip", "isSupported failed", e)
       promise.resolve(false)
     }
   }
@@ -38,7 +38,7 @@ class TojeyPipModule(private val reactContext: ReactApplicationContext) : ReactC
         promise.resolve(false)
         return
       }
-      val helper = Class.forName("com.tojey.TojeyPipApi26")
+      val helper = Class.forName("com.youjey.YouJeyPipApi26")
       val method = helper.getMethod(
         "enter",
         Activity::class.java,
@@ -49,7 +49,7 @@ class TojeyPipModule(private val reactContext: ReactApplicationContext) : ReactC
       val result = method.invoke(null, activity, width, height, playing) as? Boolean
       promise.resolve(result == true)
     } catch (e: Throwable) {
-      android.util.Log.w("TojeyPip", "enterPip failed", e)
+      android.util.Log.w("YouJeyPip", "enterPip failed", e)
       promise.resolve(false)
     }
   }

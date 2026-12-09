@@ -2,7 +2,7 @@ module.exports = {
   project: {
     ios: {},
     android: {
-      packageName: 'com.tojey',
+      packageName: 'com.youjey',
     },
   },
   assets: [],

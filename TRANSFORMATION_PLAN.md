@@ -1,4 +1,4 @@
-YouJey Transformation Plan - From Tojey to YouTube Alternative
+YouJey Transformation Plan - From YouJey to YouTube Alternative
 
 ## AUDIT COMPLETE (Dec 9, 2026)
 
@@ -10,13 +10,13 @@ YouJey Transformation Plan - From Tojey to YouTube Alternative
 5. Watch history (AsyncStorage WATCH_HISTORY_KEY, backend DB)
 6. Shorts feed generation (backend shortsFeed.js, mobile ReelsScreen/ShortsStrip)
 7. Shorts playback (mobile video player)
-8. Video playback engine (YoutubePlayer.jsx web, TojeyVideoPlayer.jsx mobile)
+8. Video playback engine (YoutubePlayer.jsx web, YouJeyVideoPlayer.jsx mobile)
 9. Video quality selection (ytPlayback.js backend /api/yt/streams)
 10. Audio track selection (backend /api/yt/streams defaultAudio)
 11. Subtitle selection - verify
 12. Fullscreen playback (web and mobile)
 13. Playback speed - verify
-14. Picture-in-pipeline (TojeyPipPackage Android)
+14. Picture-in-pipeline (YouJeyPipPackage Android)
 15. Background playback - verify
 16. Video downloads (downloadsStore.js, backend /api/yt/streams/:videoId, /api/yt/media/:videoId)
 17. Audio-only downloads (downloadsStore.js mode='audio')
@@ -42,7 +42,7 @@ YouJey Transformation Plan - From Tojey to YouTube Alternative
 9. File attachments for messaging (media DB table, stored_media)
 10. Calling screens (web: CallScreen, mobile: VideoCallView, CallScreen)
 11. Incoming call notifications (CallContext incoming call handling)
-12. Chat heads (Android: ChatHeadService, TojeyChatHeadPackage, TojeyChatHeadModule)
+12. Chat heads (Android: ChatHeadService, YouJeyChatHeadPackage, YouJeyChatHeadModule)
 13. Nudge functionality (nudge.js service)
 14. Chat unread counts (NavRail totalUnread, MobileBottomTabBar totalUnread)
 15. Message notifications (FCM push for chat messages)
@@ -117,16 +117,16 @@ YouJey Transformation Plan - From Tojey to YouTube Alternative
 
 ### ANDROID JAVA CLASSES TO REMOVE:
 - ChatHeadService.kt
-- TojeyChatHeadPackage.kt
-- TojeyChatHeadModule.kt
+- YouJeyChatHeadPackage.kt
+- YouJeyChatHeadModule.kt
 - MainApplication.kt: notification channel setup for chat, WebRTC config, battery/brightness/orientation packages
-- TojeyChatHeadModule: canDrawOverlay, openOverlaySettings, showChatHead, hideChatHead, vibrate
+- YouJeyChatHeadModule: canDrawOverlay, openOverlaySettings, showChatHead, hideChatHead, vibrate
 - VideoCallView, VideoCall related XML layouts
 - ChatRoomScreen and related UI
 - ContactsScreen
 
 ### ANDROID MANIFEST CHANGES:
-- android:label: "Tojey" → "YouJey"
+- android:label: "YouJey" → "YouJey"
 - android:icon: update to YouJey icon
 - Remove ChatHeadService declaration
 - Remove PIP receiver if no longer needed (or repurpose)
@@ -177,7 +177,7 @@ YouJey Transformation Plan - From Tojey to YouTube Alternative
 - HomeScreen (transformed - remove chat tab)
 
 ### BRANDING CHANGES:
-- Application name: Tojey → YouJey
+- Application name: YouJey → YouJey
 - Logo: Create original YouJey logo (not YouTube logo)
 - Visual identity: Purple accent colors, dark theme
 - Web page title, metadata, headers, loading screens, splash screen
@@ -188,7 +188,7 @@ YouJey Transformation Plan - From Tojey to YouTube Alternative
 - Package metadata
 
 ### ANDROID PACKAGE:
-- Current: com.tojey
+- Current: com.youjey
 - May need: com.youjey (document migration required, preserve signing config)
 
 ### DEPENDENCIES TO REVIEW:
@@ -204,7 +204,7 @@ YouJey Transformation Plan - From Tojey to YouTube Alternative
 3. Remove Socket.IO chat events
 4. Remove FCM chat handlers
 5. Purge chat-related DB schema
-6. Update backend app identification (Tojey → YouJey)
+6. Update backend app identification (YouJey → YouJey)
 7. Preserve YouTube routes and infrastructure
 
 ### Phase 2: Web Transformation
@@ -214,7 +214,7 @@ YouJey Transformation Plan - From Tojey to YouTube Alternative
 4. Update NavRail/BottomNav (remove chats, update branding)
 5. Update YouJey homepage design
 6. Remove chat-specific settings from SettingsScreen
-7. Update branding: Tojey → YouJey everywhere
+7. Update branding: YouJey → YouJey everywhere
 
 ### Phase 3: Android Transformation
 1. Remove chat Java classes (ChatHeadService, ChatHeadPackage, etc.)

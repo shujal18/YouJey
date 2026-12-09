@@ -5,7 +5,7 @@ export async function playNudgeVibration() {
   try {
     const enabled = await getNudgeVibrationEnabled();
     if (!enabled) return;
-    const Mod = NativeModules.TojeyChatHead;
+    const Mod = NativeModules.YouJeyChatHead;
     if (Platform.OS === 'android' && Mod && Mod.vibrate) {
       Mod.vibrate(NUDGE_PATTERN.join(','));
     } else {

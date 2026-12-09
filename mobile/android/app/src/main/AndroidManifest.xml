@@ -21,7 +21,7 @@
 
     <application
         android:name=".MainApplication"
-        android:label="Tojey"
+        android:label="YouJey"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
@@ -34,19 +34,19 @@
              notification tray on older Android; without it pushes can be dropped. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_stat_tojey" />
+            android:resource="@drawable/ic_stat_youjey" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/tojey_notification"
+            android:resource="@color/youjey_notification"
             tools:replace="android:resource" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="tojey-messages"
+            android:value="youjey-messages"
             tools:replace="android:value" />
 
         <activity
             android:name=".MainActivity"
-            android:label="Tojey"
+            android:label="YouJey"
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:launchMode="singleTask"
@@ -60,11 +60,11 @@
         </activity>
 
         <receiver
-            android:name=".TojeyPipReceiver"
+            android:name=".YouJeyPipReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.tojey.PIP_PLAY" />
-                <action android:name="com.tojey.PIP_PAUSE" />
+                <action android:name="com.youjey.PIP_PLAY" />
+                <action android:name="com.youjey.PIP_PAUSE" />
             </intent-filter>
         </receiver>
 

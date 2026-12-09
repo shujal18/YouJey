@@ -1,10 +1,10 @@
 import { NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const CHAT_HEAD_KEY = '@tojey_chat_head_enabled';
-const NUDGE_VIB_KEY = '@tojey_nudge_vibration';
+const CHAT_HEAD_KEY = '@youjey_chat_head_enabled';
+const NUDGE_VIB_KEY = '@youjey_nudge_vibration';
 
-const Mod = NativeModules.TojeyChatHead;
+const Mod = NativeModules.YouJeyChatHead;
 
 export function supportsChatHead() {
   return !!Mod;
@@ -72,7 +72,7 @@ export const NUDGE_PATTERN = [0, 450, 150, 450, 150, 450, 150, 450, 150, 450];
 // default is OFF: reading as the default behaviour is what most people expect
 // from a messaging app, and turning it on is an explicit choice. A missing key
 // means off, not on, so a fresh install starts disabled.
-const ENTER_SEND_KEY = '@tojey_enter_to_send';
+const ENTER_SEND_KEY = '@youjey_enter_to_send';
 
 export async function getEnterToSend() {
   try {

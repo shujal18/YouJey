@@ -41,7 +41,7 @@ export default function IncomingBanner({ data, onPress, onDismiss }) {
 
   if (!data) return null;
 
-  const name = data.senderName || 'Tojey';
+  const name = data.senderName || 'YouJey';
   const body = data.preview || 'New message';
   const pic = data.senderPic ? absUrl(data.senderPic) : null;
 

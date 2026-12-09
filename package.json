@@ -1,8 +1,8 @@
 {
-  "name": "tojey",
+  "name": "youjey",
   "version": "1.0.0",
   "private": true,
-  "description": "Tojey — Private one-to-one chat app (purple theme)",
+  "description": "YouJey — YouTube video app (web + Android)",
   "engines": {
     "node": "18"
   },

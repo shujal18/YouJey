@@ -2,12 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Cache version for migrations
 const CACHE_VERSION = 2;
-const versionKey = (userId) => `@tojey_cache_ver_${userId}`;
+const versionKey = (userId) => `@youjey_cache_ver_${userId}`;
 
-const convKey = (userId) => `@tojey_cache_conv_${userId}`;
-const usersKey = (userId) => `@tojey_cache_users_${userId}`;
-const msgKey = (userId, otherId) => `@tojey_cache_msg_${userId}_${otherId}`;
-const qKey = (userId) => `@tojey_queue_${userId}`;
+const convKey = (userId) => `@youjey_cache_conv_${userId}`;
+const usersKey = (userId) => `@youjey_cache_users_${userId}`;
+const msgKey = (userId, otherId) => `@youjey_cache_msg_${userId}_${otherId}`;
+const qKey = (userId) => `@youjey_queue_${userId}`;
 
 // Atomic write helper: write to temp key then rename (AsyncStorage doesn't have true rename,
 // but we can simulate by writing new value and only removing old on success)

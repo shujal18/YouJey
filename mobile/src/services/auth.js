@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SERVER_URL } from '../config';
 
-const TOKEN_KEY = '@tojey_token';
-const USER_KEY = '@tojey_user';
+const TOKEN_KEY = '@youjey_token';
+const USER_KEY = '@youjey_user';
 
 export async function login(username, password) {
   try {

@@ -22,6 +22,6 @@ export function forceNotify(title, body) {
   try {
     if (!('Notification' in window)) return;
     if (Notification.permission !== 'granted') return;
-    new Notification(title, { body, tag: 'tojey' });
+    new Notification(title, { body, tag: 'youjey' });
   } catch (e) {}
 }

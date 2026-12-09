@@ -18,9 +18,9 @@
 - **Payload consistency.** `showSystemNotification` now stores the real message type and
   canonical fields (`senderUsername`, `senderName`, `title`, `body`) used by the
   notification tap intent and the background handler, so taps route to the right chat and
-  kind. `extractNotifPayload` also parses `tojey_nudge` payloads (both click and detail
+  kind. `extractNotifPayload` also parses `youjey_nudge` payloads (both click and detail
   intents) which were previously dropped.
-- **`tojey_nudge` (chat heads).** Forced FCM via `tokensNeedingFcm` per active device
+- **`youjey_nudge` (chat heads).** Forced FCM via `tokensNeedingFcm` per active device
   (conversationId is now looked up server-side instead of created, and included in the
   data payload). A backgrounded-device nudge is delivered even though the recipient's
   socket is connected.
@@ -42,7 +42,7 @@ The Android test matrix A-G below cannot be executed in this environment:
    without bound; nothing guarantees timely delivery in this window. Data-only messages
    with `priority: 'high'` are the only push that can wake the app in this state.
 2. **Android 13+ POST_NOTIFICATIONS.** The app requests the runtime permission at most
-   once per install (`@tojey_notif_perm_prompted` gate). If denied, FCM data messages are
+   once per install (`@youjey_notif_perm_prompted` gate). If denied, FCM data messages are
    still processed (server mark) but no `SystemNotification`/chat-head appears - the
    server has **no way to know** permission was revoked, so the "device foreground /
    streamed" signal stays accurate but the "popped a notification" signal does not.

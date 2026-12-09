@@ -43,10 +43,10 @@ export function dashUrl(videoId, token) {
 
 const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const SLEEP_MINUTES = [5, 10, 15, 30, 45, 60];
-const LS_RATE = 'tojey.player.rate';
-const LS_QUALITY = 'tojey.player.quality';
-const LS_NEXT = 'tojey.player.autoNext';
-const LS_RESUME = 'tojey.player.resume';
+const LS_RATE = 'youjey.player.rate';
+const LS_QUALITY = 'youjey.player.quality';
+const LS_NEXT = 'youjey.player.autoNext';
+const LS_RESUME = 'youjey.player.resume';
 
 function fmtTime(t) {
   if (!Number.isFinite(t) || t < 0) return '0:00';

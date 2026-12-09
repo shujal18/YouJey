@@ -1,7 +1,7 @@
 import { NativeModules, Platform } from 'react-native';
 import { clamp } from '../components/video/videoConfig';
 
-const Native = NativeModules.TojeyBrightness;
+const Native = NativeModules.YouJeyBrightness;
 
 export function brightnessSupported() {
   return Platform.OS === 'android' && !!Native;

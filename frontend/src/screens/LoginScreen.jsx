@@ -50,9 +50,9 @@ export default function LoginScreen() {
           }}>
             <MessageCircle size={40} color="#fff" />
           </div>
-          <h1 style={{ color: '#fff', fontSize: 32, fontWeight: 700 }}>Tojey</h1>
+          <h1 style={{ color: '#fff', fontSize: 32, fontWeight: 700 }}>YouJey</h1>
           <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14, marginTop: 4 }}>
-            Private one-to-one messaging
+            YouTube videos, Shorts & downloads
           </p>
         </div>
 

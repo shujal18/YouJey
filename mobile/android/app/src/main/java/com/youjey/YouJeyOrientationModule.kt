@@ -1,4 +1,4 @@
-package com.tojey
+package com.youjey
 
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -9,9 +9,9 @@ import android.os.Build
 import android.view.View
 import android.view.WindowManager
 
-class TojeyOrientationModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+class YouJeyOrientationModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
-  override fun getName() = "TojeyOrientation"
+  override fun getName() = "YouJeyOrientation"
 
   @ReactMethod
   fun lock(kind: String, promise: Promise) {

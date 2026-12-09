@@ -7,8 +7,8 @@ import { RTCView } from 'react-native-webrtc';
 import { Icon } from './AppIcon';
 import { absUrl } from '../config';
 
-// In-call video surface for Tojey. Rendered between the chat header and the
-// existing Tojey text composer (which stays fully functional during a call).
+// In-call video surface for YouJey. Rendered between the chat header and the
+// existing YouJey text composer (which stays fully functional during a call).
 // Audio is enabled. Mirroring is applied per STREAM: the local camera is shown
 // mirrored like a selfie (screen share stays unmirrored) and the remote video is
 // also mirrored, whether it sits in the fullscreen stage or the floating pip.

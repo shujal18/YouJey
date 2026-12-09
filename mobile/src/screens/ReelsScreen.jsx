@@ -28,13 +28,13 @@ import Toast from '../components/Toast';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
-const STORAGE_KEY_SEEN = '@tojey_reels_seen_v2';
+const STORAGE_KEY_SEEN = '@youjey_reels_seen_v2';
 const REEL_CYCLE_SIZE = 50;
 const SEEN_MAX_IDS = 200;
 const MAX_STREAM_CACHE = 12;
-const QUALITY_STORAGE_KEY = '@tojey_reels_quality';
-const SPEED_STORAGE_KEY = '@tojey_reels_speed';
-const CYCLE_CACHE_KEY = '@tojey_reels_cycle_cache_v1';
+const QUALITY_STORAGE_KEY = '@youjey_reels_quality';
+const SPEED_STORAGE_KEY = '@youjey_reels_speed';
+const CYCLE_CACHE_KEY = '@youjey_reels_cycle_cache_v1';
 const CYCLE_CACHE_TTL = 10 * 60 * 1000;
 const OPEN_NONCE = 'open-trending';
 

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
-import TojeyVideoPlayer from '../components/video/TojeyVideoPlayer';
+import YouJeyVideoPlayer from '../components/video/YouJeyVideoPlayer';
 
 const VideoSessionContext = createContext(null);
 
@@ -62,7 +62,7 @@ export function VideoSessionProvider({ children }) {
     <VideoSessionContext.Provider value={value}>
       {children}
       {session && !expanded ? (
-        <TojeyVideoPlayer
+        <YouJeyVideoPlayer
           {...sharedPlayerProps}
           ref={null}
           mode="mini"
@@ -72,7 +72,7 @@ export function VideoSessionProvider({ children }) {
       {session && expanded ? (
         <Modal visible transparent={false} animationType="slide" onRequestClose={minimizeSession}>
           <View style={styles.expanded}>
-            <TojeyVideoPlayer
+            <YouJeyVideoPlayer
               {...sharedPlayerProps}
               style={styles.expandedVideo}
               mode="full"

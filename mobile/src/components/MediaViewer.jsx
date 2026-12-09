@@ -270,7 +270,7 @@ export default function MediaViewer({ items = [], startIndex = 0, headerText = '
     if (!m || !m.media_url) return;
     try {
       const url = absUrl(m.media_url);
-      const base = sanitizeFileName(m.file_name) || `tojey_video_${m.id}.mp4`;
+      const base = sanitizeFileName(m.file_name) || `youjey_video_${m.id}.mp4`;
       const name = /\.[a-zA-Z0-9]{2,5}$/.test(base) ? base : `${base}.mp4`;
       const { dirs } = RNFetchBlob.fs;
       const target = `${dirs.CacheDir}/${name}`;
@@ -286,7 +286,7 @@ export default function MediaViewer({ items = [], startIndex = 0, headerText = '
     if (!m || !m.media_url) return;
     try {
       const url = absUrl(m.media_url);
-      const base = sanitizeFileName(m.file_name) || `tojey_photo_${m.id}.png`;
+      const base = sanitizeFileName(m.file_name) || `youjey_photo_${m.id}.png`;
       const name = /\.[a-zA-Z0-9]{2,5}$/.test(base) ? base : `${base}.png`;
       const { dirs } = RNFetchBlob.fs;
       const target = `${dirs.CacheDir}/${name}`;
@@ -306,13 +306,13 @@ export default function MediaViewer({ items = [], startIndex = 0, headerText = '
       const isVideo = item.type === 'VIDEO';
       const isMedia = item.type === 'IMAGE' || isVideo;
       const ext = isVideo ? '.mp4' : '.jpg';
-      const base = sanitizeFileName(item.file_name) || ('tojey_media_' + item.id);
+      const base = sanitizeFileName(item.file_name) || ('youjey_media_' + item.id);
       const name = /\.[a-zA-Z0-9]{2,5}$/.test(base) ? base : base + ext;
       const { dirs } = RNFetchBlob.fs;
-      const dlPath = isMedia ? `${dirs.DCIMDir}/Tojey/${name}` : `${dirs.DownloadDir}/${name}`;
+      const dlPath = isMedia ? `${dirs.DCIMDir}/YouJey/${name}` : `${dirs.DownloadDir}/${name}`;
       await RNFetchBlob.config({ fileCache: false, path: dlPath }).fetch('GET', url);
       Promise.resolve(RNFetchBlob.fs.scanFile([dlPath])).catch(() => {});
-      Alert.alert('Saved', isMedia ? `Saved to Gallery (DCIM/Tojey/${name})` : `Downloaded to Download/${name}`);
+      Alert.alert('Saved', isMedia ? `Saved to Gallery (DCIM/YouJey/${name})` : `Downloaded to Download/${name}`);
     } catch (e) {
       console.error('download failed', e);
       Alert.alert('Download failed', e.message || 'Could not save media');
