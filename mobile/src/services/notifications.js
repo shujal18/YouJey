@@ -2,8 +2,6 @@ import { Platform, PermissionsAndroid } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import messaging from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance, AndroidVisibility, AndroidCategory, EventType } from '@notifee/react-native';
-import { SERVER_URL } from '../config';
-import { loadSession } from './auth';
 
 export const NOTIFICATION_CHANNEL_ID = 'youjey-notifications';
 export const NOTIFEE_PRESS_ACTION = 'open-youjey';
@@ -249,40 +247,13 @@ function currentToken() {
   return messaging().getToken();
 }
 
-async function registerToken(token, userToken) {
-  const body = JSON.stringify({ token, platform: 'android', deviceId: await getDeviceId() });
-  let res;
-  try {
-    res = await fetch(`${SERVER_URL}/api/devices/token`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${userToken}`,
-      },
-      body,
-    });
-  } catch (e) {
-    console.warn(`[FCM] backend token registration network failed (${maskToken(token)}):`, e.message);
-    return false;
-  }
-  let json = null;
-  try { json = await res.json(); } catch (e) {}
-  console.log(`[FCM] backend token registration response: status=${res.status} ok=${json && json.ok} (${maskToken(token)})`);
-  if (!res.ok || !json || !json.ok) {
-    console.warn('[FCM] token registration rejected by backend:', res.status, json && json.error);
-    return false;
-  }
-  return true;
-}
-
 /**
- * Request permission, create the channel and register the push token with the backend.
- * Also wires token refresh. Returns true when FCM is usable.
- * Idempotent: safe to call on every login and every app boot with the CURRENT user's
- * JWT, so an account switch (logout -> login) re-binds this device token to the new
- * user instead of leaving it active under the old one.
+ * Request permission and create the local notification channel, warming the FCM
+ * token. YouJey is account-free, so nothing is registered against a user; push
+ * delivery is optional and never required to use the app.
+ * Idempotent: safe to call on every app boot.
  */
-export async function startPush(userToken) {
+export async function startPush() {
   if (Platform.OS !== 'android') return false;
   try {
     await ensureNotifeeChannel();
@@ -318,22 +289,7 @@ export async function startPush(userToken) {
       console.warn('[FCM] getToken returned empty - Firebase messaging not ready');
       return false;
     }
-    const registered = await registerToken(token, userToken);
-    if (registered) {
-      console.log(`[FCM] token registered with backend: ${maskToken(token)}`);
-    } else {
-      console.warn(`[FCM] token NOT registered with backend: ${maskToken(token)}`);
-    }
     console.log(`[FCM] POST_NOTIFICATIONS ${hasPerm ? 'GRANTED' : 'DENIED'} on Android ${Platform.Version}`);
-
-    // Refresh tokens as soon as Firebase issues them, ALWAYS for the currently logged
-    // in user (userToken is captured for this startPush call, so an account switch
-    // followed by startPush(userToken') re-registers under the right identity).
-    tokenUnsub = messaging().onTokenRefresh(async (t) => {
-      console.log(`[FCM] token refresh detected: ${maskToken(t)}`);
-      const ok = await registerToken(t, userToken);
-      console.log(`[FCM] refreshed token ${ok ? 'registered' : 'registration FAILED'}: ${maskToken(t)}`);
-    });
     if (!hasPerm) {
       console.warn('[FCM] POST_NOTIFICATIONS denied on Android 13+ - banners/sound will NOT show. Ask the user to enable notifications in App Settings.');
     }
@@ -353,36 +309,10 @@ export function stopPush() {
 }
 
 /**
- * Deactivate this device's FCM token on the backend (logout). Uses the calling
- * user's session; the server only deactivates tokens that belong to that user.
+ * Account-free: there is no server-side token binding to deactivate. Kept as a
+ * no-op so existing callers stay valid.
  */
-export async function deactivateToken() {
-  if (Platform.OS !== 'android') return;
-  let token = null;
-  try {
-    token = await messaging().getToken();
-  } catch (e) {
-    console.warn('deactivateToken: could not read token:', e.message);
-    return;
-  }
-  if (!token) return;
-  try {
-    const s = await loadSession();
-    if (!s || !s.token) return;
-    const res = await fetch(`${SERVER_URL}/api/devices/token/deactivate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${s.token}`,
-      },
-      body: JSON.stringify({ token, deviceId: await getDeviceId() }),
-    });
-    console.log(`[FCM] deactivate at logout: status=${res.status} (${maskToken(token)})`);
-    if (!res.ok) console.warn('deactivateToken server error', res.status);
-  } catch (e) {
-    console.warn('deactivateToken failed:', e.message);
-  }
-}
+export async function deactivateToken() {}
 
 /**
  * Subscribe to foreground pushes. Returns an unsubscribe function.

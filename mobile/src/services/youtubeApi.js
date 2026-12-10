@@ -2,14 +2,12 @@
 // (/api/yt/*). Stream URL resolution stays device-side (see innertube.js).
 import { SERVER_URL } from '../config';
 
-export default function makeYoutubeApi(token) {
-  const headers = { Authorization: `Bearer ${token}` };
-
+export default function makeYoutubeApi() {
   async function get(path) {
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), 25000);
     try {
-      const res = await fetch(`${SERVER_URL}${path}`, { headers, signal: ac.signal });
+      const res = await fetch(`${SERVER_URL}${path}`, { signal: ac.signal });
       if (!res.ok) throw new Error(`api ${res.status}`);
       return res.json();
     } finally {

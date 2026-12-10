@@ -1,105 +1,17 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
-  View, Text, TouchableOpacity, Switch, ScrollView, StyleSheet, Image,
+  View, Text, TouchableOpacity, Switch, ScrollView, StyleSheet,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { launchImageLibrary } from 'react-native-image-picker';
 import { useTheme } from '../theme/ThemeContext';
 import { Icon } from '../components/AppIcon';
-import { SERVER_URL, absUrl } from '../config';
-import { ensureMediaPermission } from '../services/permissions';
-import RNFetchBlob from 'rn-fetch-blob';
 
-export default function SettingsScreen({ user, token, onBack, onLogout, setUser, appLockEnabled, appLockPIN, onAppLockChange, onOpenBatteryGuide }) {
+// YouJey settings are device-level only: theme, notifications and the optional
+// local app lock. There is no account, profile or logout because the app is
+// account-free.
+export default function SettingsScreen({ onBack, appLockEnabled, appLockPIN, onAppLockChange, onOpenBatteryGuide }) {
   const { theme, mode, setMode } = useTheme();
-  const [saving, setSaving] = useState(false);
   const [appLockPINEntry, setAppLockPINEntry] = useState('');
   const [confirmingPIN, setConfirmingPIN] = useState(false);
-
-  const profilePic = user.profilePic || '';
-
-  const pickAndUpload = async () => {
-    try {
-      const hasPermission = await ensureMediaPermission();
-      if (!hasPermission) {
-        alert('Media permission is required to select a profile picture. Please enable it in Settings.');
-        return;
-      }
-    } catch (e) {
-      console.warn('Permission check failed:', e);
-    }
-    // Note: Image picker and upload functionality can be added later for YouJey
-    launchImageLibrary(
-      { mediaType: 'photo', quality: 0.7, selectionLimit: 1, includeBase64: false },
-      async (res) => {
-        if (res.didCancel) {
-          console.log('User cancelled image picker');
-          return;
-        }
-        if (res.errorCode) {
-          console.error('Image picker error:', res.errorCode, res.errorMessage);
-          alert('Failed to open image picker: ' + (res.errorMessage || 'Unknown error'));
-          return;
-        }
-        if (!res.assets || !res.assets[0]) {
-          console.warn('No assets returned from image picker');
-          return;
-        }
-        const asset = res.assets[0];
-        if (!asset.uri) {
-          console.warn('Asset has no URI');
-          return;
-        }
-        try {
-          setSaving(true);
-          const mimeType = asset.type || 'image/jpeg';
-          const fileName = asset.fileName || `profile_${Date.now()}.jpg`;
-          
-          // Use RNFetchBlob for reliable file upload on Android (handles content:// URIs)
-          const uploadRes = await RNFetchBlob.fetch('POST', `${SERVER_URL}/api/upload`, {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'multipart/form-data',
-          }, [
-            { name: 'file', filename: fileName, type: mimeType, data: RNFetchBlob.wrap(asset.uri) },
-          ]);
-          
-          const upData = JSON.parse(uploadRes.data);
-          if (!upData.url) throw new Error(upData.error || 'Upload failed');
-          
-          const absolute = upData.url.startsWith('http') ? upData.url : `${SERVER_URL}${upData.url}`;
-          const pRes = await fetch(`${SERVER_URL}/api/profile`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ profilePic: absolute }),
-          });
-          const pText = await pRes.text();
-          let data;
-          try {
-            data = JSON.parse(pText);
-          } catch (parseErr) {
-            throw new Error(
-              pText && pText.includes('<') && !pText.includes('{')
-                ? 'Server is outdated — please redeploy the backend, then try again.'
-                : 'Invalid response from server.'
-            );
-          }
-          if (!pRes.ok) {
-            throw new Error(data.error || `Profile update failed (${pRes.status})`);
-          }
-          if (data.user) {
-            setUser(data.user);
-            await AsyncStorage.setItem('@youjey_user', JSON.stringify(data.user));
-            alert('Profile picture updated successfully!');
-          }
-        } catch (e) {
-          console.error('Profile picture upload failed:', e);
-          alert('Could not update profile picture: ' + e.message);
-        } finally {
-          setSaving(false);
-        }
-      }
-    );
-  };
 
   const handleAppLockToggle = async (enabled) => {
     if (enabled && !appLockPIN) {
@@ -137,42 +49,6 @@ export default function SettingsScreen({ user, token, onBack, onLogout, setUser,
           <Icon name="chevron-back" size={26} color={theme.primary} />
         </TouchableOpacity>
         <Text style={[styles.title, { color: theme.text }]}>Settings</Text>
-      </View>
-
-      {/* Profile card */}
-      <View style={styles.profileWrap}>
-        <View style={[styles.profileCard, { backgroundColor: theme.card }]}>
-          <TouchableOpacity onPress={pickAndUpload} style={styles.avatarWrap} disabled={saving}>
-            <View style={[styles.avatarBig, { backgroundColor: theme.primary }]}>
-              {profilePic ? (
-                <Image source={{ uri: absUrl(profilePic) }} style={styles.avatarImg} />
-              ) : (
-                <Text style={styles.avatarText}>{user.displayName[0].toUpperCase()}</Text>
-              )}
-            </View>
-            <View style={[styles.cameraBadge, { backgroundColor: theme.primaryDeep }]}>
-              <Icon name="camera" size={14} color="#fff" />
-            </View>
-          </TouchableOpacity>
-          <View style={{ alignItems: 'center', marginTop: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={[styles.profileName, { color: theme.text }]}>{user.displayName}</Text>
-            </View>
-            <View style={styles.userHandle}>
-              <Text style={{ color: theme.textSecondary, fontSize: 13 }}>@{user.username}</Text>
-            </View>
-            <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 8, textAlign: 'center' }}>
-              {user.bio || 'Tap the camera icon above to set your profile picture'}
-            </Text>
-          </View>
-
-          <TouchableOpacity onPress={pickAndUpload} disabled={saving} style={[styles.changePicBtn, { backgroundColor: theme.primaryLight }]}>
-            <Icon name="camera-outline" size={15} color={theme.primary} />
-            <Text style={{ color: theme.primary, fontSize: 13, fontWeight: '600', marginLeft: 6 }}>
-              {saving ? 'Uploading…' : (profilePic ? 'Change profile picture' : 'Set profile picture')}
-            </Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
       <Section title="Appearance" theme={theme}>
@@ -261,12 +137,10 @@ export default function SettingsScreen({ user, token, onBack, onLogout, setUser,
           </View>
         )}
 
-        <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
-          <Icon name="log-out-outline" size={18} color={theme.danger} />
-          <Text style={[styles.logoutText, { color: theme.danger }]}>Log Out</Text>
-        </TouchableOpacity>
-
-        <Text style={[styles.footer, { color: theme.textSecondary }]}>YouJey · Video App · v1.0.0</Text>
+        <Text style={[styles.footer, { color: theme.textSecondary }]}>
+          YouJey · Video App · v1.0.0{'\n'}
+          No account needed. History, playlists, downloads and preferences stay on this device.
+        </Text>
       </Section>
     </ScrollView>
   );
@@ -301,28 +175,6 @@ const styles = StyleSheet.create({
   },
   backBtn: { marginRight: 8, padding: 4 },
   title: { fontSize: 20, fontWeight: '700' },
-  profileCard: {
-    alignItems: 'center',
-    margin: 16,
-    borderRadius: 16,
-    padding: 20,
-  },
-  avatarWrap: { position: 'relative' },
-  avatarBig: {
-    width: 86, height: 86, borderRadius: 43,
-    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-  },
-  avatarImg: { width: '100%', height: '100%' },
-  avatarText: { color: '#fff', fontSize: 32, fontWeight: '700' },
-  cameraBadge: {
-    position: 'absolute', right: 0, bottom: 0, width: 28, height: 28, borderRadius: 14,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  profileName: { fontSize: 19, fontWeight: '700' },
-  profileWrap: { margin: 16 },
-  changePicBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginTop: 14, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9 },
-  onlineDot: { width: 9, height: 9, borderRadius: 4.5, marginLeft: 8 },
-  userHandle: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
   sectionTitle: { paddingHorizontal: 16, paddingVertical: 8, fontSize: 13, fontWeight: '700' },
   sectionCard: { marginHorizontal: 16, borderRadius: 16, overflow: 'hidden' },
   row: {
@@ -336,11 +188,5 @@ const styles = StyleSheet.create({
     flex: 1, paddingVertical: 10, borderRadius: 12,
     alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6,
   },
-  logoutBtn: {
-    backgroundColor: 'rgba(229,57,53,0.1)', marginHorizontal: 16, borderRadius: 12,
-    paddingVertical: 14, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8,
-    marginTop: 8,
-  },
-  logoutText: { fontSize: 15, fontWeight: '700' },
   footer: { textAlign: 'center', fontSize: 13, paddingVertical: 30 },
 });

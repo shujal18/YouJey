@@ -89,7 +89,7 @@ function rememberWrite(writes, key, value) {
   return true;
 }
 
-function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChangeToShorts, initialWatch, onInitialWatchConsumed, registerBackHandler }) {
+function YoutubeHomeScreenInner({ refreshTick = 0, onOpenSettings, onChangeToShorts, initialWatch, onInitialWatchConsumed, registerBackHandler }) {
   const { theme } = useTheme();
   const [category, setCategory] = useState('recommended');
   const [videos, setVideos] = useState([]);
@@ -116,11 +116,9 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
   const refreshTickRef = useRef(refreshTick);
   const shortsTickRef = useRef(refreshTick);
   const shortsSignalTickRef = useRef(shortsSignalTick);
-  const shortsAuthRef = useRef(null);
   const shortsFetchedAtRef = useRef(0);
   const shortsInFlightRef = useRef(false);
   const subTickRef = useRef(refreshTick);
-  const subAuthRef = useRef(null);
   const subKeyRef = useRef(null);
   const subFetchedAtRef = useRef(0);
   const subInFlightRef = useRef(false);
@@ -198,8 +196,6 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
     return () => { cancelled = true; clearTimeout(timer); };
   }, []);
 
-  const authHeaders = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
-
   useEffect(() => subscribe((list) => {
     const m = {};
     list.forEach((e) => {
@@ -261,7 +257,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
             if (watched.length) q.push(`exclude=${encodeURIComponent(JSON.stringify(watched))}`);
             q.push(`nonce=${nonceRef.current}`);
           }
-          const res = await fetch(`${SERVER_URL}/api/youtube/feed?${q.join('&')}`, { headers: authHeaders });
+          const res = await fetch(`${SERVER_URL}/api/youtube/feed?${q.join('&')}`);
           const data = await res.json();
           if (!aliveRef.current || reqId !== requestIdRef.current) return;
           const nextVideos = replace ? (data.videos || []) : null;
@@ -296,7 +292,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
         inFlightRef.current.delete(key);
       }
     },
-    [authHeaders]
+    []
   );
 
   useEffect(() => {
@@ -351,10 +347,8 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
 
   useEffect(() => {
     let active = true;
-    const authChanged = shortsAuthRef.current !== null && shortsAuthRef.current !== authHeaders;
-    shortsAuthRef.current = authHeaders;
     const tickChanged = refreshTick !== shortsTickRef.current;
-    const forced = tickChanged || authChanged;
+    const forced = tickChanged;
     shortsTickRef.current = refreshTick;
     shortsSignalTickRef.current = shortsSignalTick;
     (async () => {
@@ -375,7 +369,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
         const q = ['category=trending', 'refresh=false'];
         if (seeds.length) q.push(`seeds=${encodeURIComponent(JSON.stringify(seeds))}`);
         if (watched.length) q.push(`exclude=${encodeURIComponent(JSON.stringify(watched))}`);
-        const res = await fetch(`${SERVER_URL}/api/shorts/feed?${q.join('&')}`, { headers: authHeaders });
+        const res = await fetch(`${SERVER_URL}/api/shorts/feed?${q.join('&')}`);
         const d = await res.json();
         if (!active || !aliveRef.current || !Array.isArray(d.items)) return;
         const items = d.items.slice(0, MAX_STRIP);
@@ -390,7 +384,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       }
     })();
     return () => { active = false; };
-  }, [authHeaders, refreshTick, shortsSignalTick]);
+  }, [refreshTick, shortsSignalTick]);
 
   const subIdsKey = useMemo(() => {
     const ids = (snap?.subs || []).map((s) => s.channelId).filter(Boolean).slice(0, MAX_SUB_IDS);
@@ -403,13 +397,11 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       return undefined;
     }
     let active = true;
-    const authChanged = subAuthRef.current !== null && subAuthRef.current !== authHeaders;
-    subAuthRef.current = authHeaders;
     const keyChanged = subKeyRef.current !== null && subKeyRef.current !== subIdsKey;
     subKeyRef.current = subIdsKey;
     const tickChanged = refreshTick !== subTickRef.current;
     subTickRef.current = refreshTick;
-    const forced = authChanged || keyChanged || tickChanged;
+    const forced = keyChanged || tickChanged;
     (async () => {
       if (!subLoadedRef.current) {
         subLoadedRef.current = true;
@@ -424,11 +416,11 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       }
       if (!active || !aliveRef.current) return;
       if (!forced && Date.now() - subFetchedAtRef.current < SUBFEED_TTL) return;
-      if (forced && !keyChanged && !authChanged && Date.now() - subFetchedAtRef.current < REFRESH_COOLDOWN) return;
+      if (forced && !keyChanged && Date.now() - subFetchedAtRef.current < REFRESH_COOLDOWN) return;
       if (subInFlightRef.current) return;
       subInFlightRef.current = true;
       try {
-        const res = await fetch(`${SERVER_URL}/api/yt/subfeed?channels=${encodeURIComponent(subIdsKey)}&per=4&cap=20`, { headers: authHeaders });
+        const res = await fetch(`${SERVER_URL}/api/yt/subfeed?channels=${encodeURIComponent(subIdsKey)}&per=4&cap=20`);
         const d = res.ok ? await res.json() : { items: [] };
         if (!active || !aliveRef.current) return;
         const items = d.items || [];
@@ -443,7 +435,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       }
     })();
     return () => { active = false; };
-  }, [subIdsKey, authHeaders, refreshTick]);
+  }, [subIdsKey, refreshTick]);
 
   const loadMore = useCallback(() => {
     if (loadMoreInFlightRef.current || !hasMore || loadingMore || loading) return;
@@ -496,7 +488,6 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
   const sub =
     view === 'search' ? (
       <YoutubeSearchScreen
-        token={token}
         onBack={goHome}
         onPlay={openWatch}
         onOpenChannel={openChannel}
@@ -506,7 +497,6 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       />
     ) : view === 'channel' && channelRoute ? (
       <YoutubeChannelScreen
-        token={token}
         channelId={channelRoute.channelId}
         onBack={goHome}
         onPlay={openWatch}
@@ -516,7 +506,6 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       />
     ) : view === 'playlist' && playlistRoute ? (
       <YoutubePlaylistScreen
-        token={token}
         playlist={playlistRoute}
         onBack={goHome}
         onPlay={openWatch}
@@ -526,7 +515,6 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       />
     ) : view === 'library' ? (
       <YoutubeLibraryScreen
-        token={token}
         onBack={goHome}
         onPlay={openWatch}
         onOpenChannel={openChannel}
@@ -701,8 +689,6 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       {!!watch && (
         <YoutubePlayerModal
           item={watch}
-          authHeaders={authHeaders}
-          token={token}
           onClose={closeWatch}
           onOpenChannel={openChannel}
           onOpenPlaylist={openPlaylist}

@@ -17,9 +17,9 @@ const TABS = [
   { id: 'playlists', label: 'Playlists' },
 ];
 
-export default function YoutubeChannelScreen({ token, channelId, onBack, onPlay, onOpenPlaylist, dlMap, onDownload }) {
+export default function YoutubeChannelScreen({ channelId, onBack, onPlay, onOpenPlaylist, dlMap, onDownload }) {
   const { theme } = useTheme();
-  const api = makeYoutubeApi(token);
+  const api = makeYoutubeApi();
   const [channel, setChannel] = useState(null);
   const [items, setItems] = useState([]);
   const [tab, setTab] = useState('videos');

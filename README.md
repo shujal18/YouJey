@@ -11,7 +11,7 @@ web client and a React Native Android app.
 ## Repository layout
 
 ```
-backend/    Express API: YouTube feed/search/streams/media, auth, uploads, push
+backend/    Express API: YouTube feed/search/streams/media, downloads, push
 frontend/   React + Vite web app (feed, search, library, player, settings)
 mobile/     React Native Android app (Home / Shorts / Downloads, native player)
 docs/       Platform notes (Android push limitations)
@@ -31,13 +31,14 @@ scripts/    Repo helper scripts
   the client).
 - **Downloads** – pick a video/audio format and stream it to app storage (Android) or
   download via the backend proxy (web).
-- **Accounts** – JWT login, profile picture upload, theme and app-lock PIN.
+- **No accounts** – the app opens straight into the home feed. History, bookmarks,
+  playlists, downloads, theme and the optional app-lock PIN stay on the device.
 - **Push (optional)** – FCM registration for notifications; see
   [`docs/android-fcm-limitations.md`](docs/android-fcm-limitations.md).
 
 ## Running locally
 
-Requirements: Node.js 18+, a Postgres database, and (optionally) an Android SDK.
+Requirements: Node.js 18+ and (optionally) an Android SDK. No database is needed.
 
 ### Backend
 
@@ -52,17 +53,14 @@ Backend environment variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Postgres connection string (Neon/Render/local) |
-| `JWT_SECRET` | Secret used to sign auth tokens |
 | `PORT` | HTTP port (default `10000`) |
 | `YOUTUBE_API_KEY` | Optional Data API fallback (innertube is used first) |
 | `YOUTUBE_COOKIE` | Optional guest cookie when YouTube asks for sign-in from datacenter IPs |
 | `FIREBASE_SERVICE_ACCOUNT_B64` | Optional FCM admin credentials (base64 JSON) |
 | `FIREBASE_PUBLIC_VAPID_KEY`, `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID` | Public web-push config served by `/api/config` |
 
-The database schema (users, uploads, settings, device tokens) is created on startup. Two
-demo accounts are seeded: `tom` / `tom4` and `jerry` / `jerry22` — change or remove them in
-`backend/src/auth.js` before deploying publicly.
+There is no account database, user table or auth secret to configure. All user state is
+kept in browser storage (web) or app storage (Android).
 
 ### Web
 
@@ -91,7 +89,7 @@ will not work (the rest of the app still runs).
 
 ## API surface
 
-All video endpoints require a bearer token:
+All API endpoints are public; no bearer token or session is required:
 
 - `GET /api/youtube/feed` – home grid (supports `category`, `pageToken`, `seeds`, `exclude`, `nonce`)
 - `GET /api/youtube/categories`
@@ -99,12 +97,11 @@ All video endpoints require a bearer token:
 - `GET /api/yt/channel/:channelId`, `GET /api/yt/playlist/:playlistId`, `GET /api/yt/subfeed`
 - `GET /api/yt/video/:videoId`, `GET /api/yt/related/:videoId`
 - `GET /api/yt/sponsorblock/:videoId`, `GET /api/yt/dislikes/:videoId`
-- `GET /api/yt/streams/:videoId`, `GET /api/yt/media/:videoId`
+- `GET /api/yt/streams/:videoId`, `GET /api/yt/media/:videoId`, `GET /api/yt/dash/:videoId`
+- `POST /api/yt/downloads`, `GET /api/yt/downloads/:jobId`, `GET /api/yt/downloads/:jobId/file`
 - `GET /api/youjey/search|channel|playlist|subfeed`
-- `POST /api/shorts/feed`, `POST /api/reels/report`
-- `POST /api/login`, `GET /api/user`, `PUT /api/profile`
-- `POST /api/upload`, `GET /api/media/:filename`
-- `POST /api/devices/token`, `POST /api/devices/token/deactivate`
+- `GET|POST /api/shorts/feed`, `POST /api/shorts/refresh`, `GET /api/shorts/categories`
+- `POST /api/reels/report`
 - `GET /api/health`, `GET /api/version`, `GET /api/config`, `GET /api/fcm/status`
 
 ## Deployment

@@ -32,13 +32,13 @@ export function noteEgressBlocked() {
   egressBlockedUntil = Date.now() + EGRESS_BLOCK_MEMO_MS;
 }
 
-export function streamUrl(videoId, itag, token, maxHeight = 0) {
+export function streamUrl(videoId, itag, maxHeight = 0) {
   const cap = maxHeight > 0 ? `&maxHeight=${encodeURIComponent(maxHeight)}` : '';
-  return `${API}/api/yt/media/${videoId}?itag=${itag}&token=${encodeURIComponent(token || '')}${cap}`;
+  return `${API}/api/yt/media/${videoId}?itag=${itag}${cap}`;
 }
 
-export function dashUrl(videoId, token) {
-  return `${API}/api/yt/dash/${videoId}?token=${encodeURIComponent(token || '')}`;
+export function dashUrl(videoId) {
+  return `${API}/api/yt/dash/${videoId}`;
 }
 
 const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -101,7 +101,6 @@ function useReducedMotion() {
 
 export default function YoutubePlayer({
   videoId,
-  token,
   poster,
   autoPlay = true,
   controls = true,
@@ -434,9 +433,7 @@ export default function YoutubePlayer({
     const setupProgressive = async () => {
       destroy();
       try {
-        const res = await fetch(`${API}/api/yt/streams/${videoId}`, {
-          headers: { Authorization: `Bearer ${token || ''}` },
-        });
+        const res = await fetch(`${API}/api/yt/streams/${videoId}`);
         const data = await res.json().catch(() => ({}));
         if (cancelled || settled) return;
         const prog = (data.formats || [])
@@ -531,7 +528,7 @@ export default function YoutubePlayer({
         player.on('error', onErr);
         player.on('playbackError', onErr);
         player.on('playbackEnded', () => { if (endedHandlerRef.current) endedHandlerRef.current(); });
-        player.initialize(video, dashUrl(videoId, token), autoPlay);
+        player.initialize(video, dashUrl(videoId), autoPlay);
       } catch (e) {
         if (!cancelled && !settled) setupProgressive();
       }
@@ -546,7 +543,7 @@ export default function YoutubePlayer({
       destroy();
       if (video) { try { video.src = ''; video.load(); } catch (e) {} }
     };
-  }, [videoId, token, nonce, autoPlay, nativeRetryFor, embedFallback, persistResume]);
+  }, [videoId, nonce, autoPlay, nativeRetryFor, embedFallback, persistResume]);
 
   const handleCanPlay = useCallback(() => {
     const v = videoRef.current;
@@ -1198,7 +1195,7 @@ export default function YoutubePlayer({
     cursor: 'pointer', minHeight: 28,
   });
 
-  const src = state === 'ready' && fallback ? `${streamUrl(videoId, progItag, token)}&_=${nonce}` : undefined;
+  const src = state === 'ready' && fallback ? `${streamUrl(videoId, progItag)}&_=${nonce}` : undefined;
 
   return (
     <div

@@ -10,9 +10,9 @@ import { fs } from '../utils/size';
 import { ItemRow } from '../components/YouTubeCards';
 import makeYoutubeApi from '../services/youtubeApi';
 
-export default function YoutubePlaylistScreen({ token, playlist, onBack, onPlay, onOpenChannel, dlMap, onDownload }) {
+export default function YoutubePlaylistScreen({ playlist, onBack, onPlay, onOpenChannel, dlMap, onDownload }) {
   const { theme } = useTheme();
-  const api = makeYoutubeApi(token);
+  const api = makeYoutubeApi();
   const playlistId = playlist?.playlistId || '';
   const localMode = !!playlist?.local;
   const [pl, setPl] = useState(null);

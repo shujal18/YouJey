@@ -32,7 +32,7 @@ const BASE_AUDIO = [
   { key: 'webm', label: 'Audio · Opus', ext: 'webm', note: 'Best audio · WebM/Opus' },
 ];
 
-export default function DownloadMenu({ videoId, token, title, onClose }) {
+export default function DownloadMenu({ videoId, title, onClose }) {
   const { theme } = useTheme();
   const [tab, setTab] = useState('video');
   const [videoOptions, setVideoOptions] = useState(BASE_VIDEO);
@@ -48,7 +48,6 @@ export default function DownloadMenu({ videoId, token, title, onClose }) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 30000);
     fetch(`${API}/api/yt/streams/${videoId}?probe=1`, {
-      headers: { Authorization: `Bearer ${token || ''}` },
       signal: ctrl.signal,
     })
       .finally(() => clearTimeout(t))
@@ -91,7 +90,7 @@ export default function DownloadMenu({ videoId, token, title, onClose }) {
       })
       .catch(() => { /* keep the instant list; downloads still work */ });
     return () => { cancelled = true; ctrl.abort(); };
-  }, [videoId, token]);
+  }, [videoId]);
 
   useEffect(() => {
     if (!job || ['done', 'error', 'cancelled'].includes(job.status)) return undefined;
@@ -99,9 +98,7 @@ export default function DownloadMenu({ videoId, token, title, onClose }) {
     let timer = null;
     const tick = async () => {
       try {
-        const r = await fetch(`${API}/api/yt/downloads/${job.jobId}`, {
-          headers: { Authorization: `Bearer ${token || ''}` },
-        });
+        const r = await fetch(`${API}/api/yt/downloads/${job.jobId}`);
         if (!r.ok) throw new Error('Unable to check download');
         const next = await r.json();
         if (cancelled) return;
@@ -113,7 +110,7 @@ export default function DownloadMenu({ videoId, token, title, onClose }) {
     };
     timer = setTimeout(tick, 800);
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, [job?.jobId, job?.status, token]);
+  }, [job?.jobId, job?.status]);
 
   async function pick(f) {
     setPicked(f.key);
@@ -135,10 +132,7 @@ export default function DownloadMenu({ videoId, token, title, onClose }) {
     try {
       const r = await fetch(`${API}/api/yt/downloads`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token || ''}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       const data = await r.json().catch(() => ({}));
@@ -155,7 +149,6 @@ export default function DownloadMenu({ videoId, token, title, onClose }) {
     try {
       const r = await fetch(`${API}/api/yt/downloads/${job.jobId}/cancel`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token || ''}` },
       });
       if (r.ok) setJob(await r.json());
     } catch (e) {

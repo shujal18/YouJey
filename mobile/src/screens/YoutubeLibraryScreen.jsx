@@ -20,7 +20,7 @@ const TABS = [
   { id: 'playlists', label: 'Playlists' },
 ];
 
-export default function YoutubeLibraryScreen({ token, onBack, onPlay, onOpenChannel, onOpenPlaylist, dlMap, onDownload }) {
+export default function YoutubeLibraryScreen({ onBack, onPlay, onOpenChannel, onOpenPlaylist, dlMap, onDownload }) {
   const { theme } = useTheme();
   const [tab, setTab] = useState('history');
   const [snap, setSnap] = useState(null);

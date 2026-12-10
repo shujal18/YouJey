@@ -10,11 +10,6 @@ import RNFetchBlob from 'rn-fetch-blob';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getProxyPlayback } from './ytPlayback';
 
-// The downloader streams through the same backend byte proxy as playback, so it
-// needs the signed auth token. App.jsx calls setAuthToken on login/boot.
-let authToken = '';
-export function setAuthToken(t) { authToken = t || ''; }
-
 const MANIFEST_KEY = 'youjey_downloads_v1';
 const DIR = `${RNFetchBlob.fs.dirs.DocumentDir}/youjey-downloads/`;
 const CHUNK = 1024 * 1024;
@@ -315,7 +310,7 @@ export async function enqueue(video, opts = {}) {
       if (controller.cancelled) return;
       await RNFetchBlob.fs.mkdir(DIR).catch(() => {});
       update(entry, { status: 'resolving' });
-      const streams = await getProxyPlayback(video.videoId, authToken, { maxHeight: 480, retry: true, skipCache: true });
+      const streams = await getProxyPlayback(video.videoId, { maxHeight: 480, retry: true, skipCache: true });
       const audioSource = streams.audioUrl || (kind === 'audio' ? streams.videoUrl : null);
       if (kind === 'audio' && !audioSource) throw new Error('no audio stream url');
       if (kind === 'video' && !streams.videoUrl) throw new Error('no stream url');
@@ -359,7 +354,7 @@ export async function enqueue(video, opts = {}) {
       if (kind === 'video') {
         console.log('[Download] video start ...');
         const refreshVideo = async () => {
-          const s = await getProxyPlayback(video.videoId, authToken, { maxHeight: 480, retry: true, skipCache: true });
+          const s = await getProxyPlayback(video.videoId, { maxHeight: 480, retry: true, skipCache: true });
           if (!s.videoUrl) throw new Error('no stream url');
           return s.videoUrl;
         };
@@ -373,7 +368,7 @@ export async function enqueue(video, opts = {}) {
       if (audioPath) {
         console.log('[Download] audio start ...');
         const refreshAudio = async () => {
-          const s = await getProxyPlayback(video.videoId, authToken, { maxHeight: 480, retry: true, skipCache: true });
+          const s = await getProxyPlayback(video.videoId, { maxHeight: 480, retry: true, skipCache: true });
           const next = kind === 'audio' ? (s.audioUrl || s.videoUrl) : s.audioUrl;
           if (!next) throw new Error('no audio url');
           return next;

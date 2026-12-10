@@ -1,7 +1,6 @@
 // YouJey web home layout: YouTube feed (categories + shorts strip + feed grid),
 // in-surface Search / Library browser, the full player modal and Settings.
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth } from '../services/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
 import YoutubePlayer from '../components/YoutubePlayer';
 import YoutubeBrowse, { addWatchHistory } from '../components/YoutubeBrowse';
@@ -101,22 +100,19 @@ function fmtDuration(sec) {
 }
 
 export default function HomeLayout() {
-  const { token, logout } = useAuth();
-  const { theme } = useTheme();
   const [screen, setScreen] = useState('home');
   const [refreshTick, setRefreshTick] = useState(0);
 
   if (screen === 'settings') {
-    return <SettingsScreen onLogout={logout} onBack={() => setScreen('home')} />;
+    return <SettingsScreen onBack={() => setScreen('home')} />;
   }
 
   if (screen === 'shorts') {
-    return <ReelsScreen token={token} refreshTick={refreshTick} onBack={() => setScreen('home')} />;
+    return <ReelsScreen refreshTick={refreshTick} onBack={() => setScreen('home')} />;
   }
 
   return (
     <YoutubeHomeScreenInner
-      token={token}
       refreshTick={refreshTick}
       onOpenSettings={() => setScreen('settings')}
       onChangeToShorts={() => {
@@ -129,7 +125,7 @@ export default function HomeLayout() {
 
 const headerBtnStyle = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex', alignItems: 'center' };
 
-function WatchModal({ item, token, onClose, related, onNext }) {
+function WatchModal({ item, onClose, related, onNext }) {
   const { theme } = useTheme();
   const [showDownload, setShowDownload] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -180,14 +176,14 @@ function WatchModal({ item, token, onClose, related, onNext }) {
 
         <div style={{ background: '#000', width: '100%', position: 'relative' }}>
           {vid ? (
-            <YoutubePlayer videoId={vid} token={token} poster={thumbnailUrlFor(item)} related={related} onNext={onNext} />
+            <YoutubePlayer videoId={vid} poster={thumbnailUrlFor(item)} related={related} onNext={onNext} />
           ) : (
             <div style={{ color: theme.textSecondary, textAlign: 'center', padding: 30 }}>Video unavailable</div>
           )}
         </div>
 
         {showDownload && vid && (
-          <DownloadMenu videoId={vid} token={token} title={item.title} onClose={() => setShowDownload(false)} />
+          <DownloadMenu videoId={vid} title={item.title} onClose={() => setShowDownload(false)} />
         )}
       </div>
     </div>
@@ -261,7 +257,7 @@ const FeedCard = memo(function FeedCard({ video, isSaved, onOpen, onToggleSave, 
   );
 });
 
-function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChangeToShorts }) {
+function YoutubeHomeScreenInner({ refreshTick = 0, onOpenSettings, onChangeToShorts }) {
   const { theme } = useTheme();
   const [category, setCategory] = useState('recommended');
   const [videos, setVideos] = useState([]);
@@ -297,8 +293,6 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
     };
   }, []);
 
-  const authHeaders = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
-
   const fetchPage = useCallback(async (cat, pageToken, opts = {}) => {
     if (!aliveRef.current) return;
     const replace = !!opts.replace;
@@ -322,7 +316,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
           if (exclude.size) q.push(`exclude=${encodeURIComponent(JSON.stringify([...exclude].slice(-300)))}`);
           q.push(`nonce=${replace ? recNonceRef.current++ : recNonceRef.current}`);
         }
-        const res = await fetch(`${API}/api/youtube/feed?${q.join('&')}`, { headers: authHeaders });
+        const res = await fetch(`${API}/api/youtube/feed?${q.join('&')}`);
         const data = await res.json();
         if (!aliveRef.current || reqId !== requestIdRef.current) return;
         const page = dedupeVideos(data.videos);
@@ -342,7 +336,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
         if (data.warning) setError(data.warning);
         if (replace) {
           lastFetchAtRef.current = Date.now();
-          writeCache(feedCache, `${token}|${cat}`, {
+          writeCache(feedCache, cat, {
             videos: page,
             nextPageToken: data.nextPageToken || null,
             hasMore: !!data.hasMore,
@@ -362,10 +356,10 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
     } finally {
       inFlightRef.current.delete(key);
     }
-  }, [authHeaders, token]);
+  }, []);
 
   useEffect(() => {
-    const cached = readCache(feedCache, `${token}|${category}`);
+    const cached = readCache(feedCache, category);
     if (cached && Array.isArray(cached.videos) && cached.videos.length) {
       setVideos(cached.videos);
       nextPageTokenRef.current = cached.nextPageToken || null;
@@ -377,7 +371,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
     }
     fetchPage(category, null, { replace: true });
     return undefined;
-  }, [category, fetchPage, token]);
+  }, [category, fetchPage]);
 
   useEffect(() => {
     if (refreshTick === refreshTickRef.current) return;
@@ -391,7 +385,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
     let active = true;
     const tickChanged = refreshTick !== shortsTickRef.current;
     shortsTickRef.current = refreshTick;
-    const cacheKey = `${token}|shorts`;
+    const cacheKey = 'shorts';
     (async () => {
       const cached = readCache(shortsCache, cacheKey);
       if (active && cached && Array.isArray(cached.items) && cached.items.length) {
@@ -409,7 +403,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
         const q = ['category=trending', 'refresh=false'];
         if (seeds.length) q.push(`seeds=${encodeURIComponent(JSON.stringify(seeds))}`);
         if (exclude.size) q.push(`exclude=${encodeURIComponent(JSON.stringify([...exclude].slice(-300)))}`);
-        const res = await fetch(`${API}/api/shorts/feed?${q.join('&')}`, { headers: authHeaders });
+        const res = await fetch(`${API}/api/shorts/feed?${q.join('&')}`);
         const d = await res.json();
         if (!active || !aliveRef.current || !Array.isArray(d.items)) return;
         const items = d.items.slice(0, 8);
@@ -421,7 +415,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       }
     })();
     return () => { active = false; };
-  }, [authHeaders, refreshTick, token]);
+  }, [refreshTick]);
 
   const savedIds = useMemo(() => new Set(saved.map((s) => s.videoId)), [saved]);
   const dlMap = useMemo(() => Object.fromEntries(saved.map((s) => [s.videoId, true])), [saved]);
@@ -474,7 +468,6 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: theme.background, padding: '10px 14px' }}>
         <YoutubeBrowse
-          token={token}
           key={browseView}
           initialView={browseView}
           onPlay={openBrowseVideo}
@@ -482,7 +475,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
           dlMap={dlMap}
         />
         {!!watch && (
-          <WatchModal item={watch} token={token} onClose={closeWatch} related={videos} onNext={openNext} />
+          <WatchModal item={watch} onClose={closeWatch} related={videos} onNext={openNext} />
         )}
       </div>
     );
@@ -543,7 +536,7 @@ function YoutubeHomeScreenInner({ token, refreshTick = 0, onOpenSettings, onChan
       )}
 
       {!!watch && (
-        <WatchModal item={watch} token={token} onClose={closeWatch} related={videos} onNext={openNext} />
+        <WatchModal item={watch} onClose={closeWatch} related={videos} onNext={openNext} />
       )}
     </div>
   );

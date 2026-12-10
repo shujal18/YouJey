@@ -22,9 +22,9 @@ const FILTERS = [
 
 const HISTORY_KEY = SEARCH_HISTORY_KEY;
 
-export default function YoutubeSearchScreen({ token, onBack, onPlay, onOpenChannel, onOpenPlaylist, dlMap, onDownload }) {
+export default function YoutubeSearchScreen({ onBack, onPlay, onOpenChannel, onOpenPlaylist, dlMap, onDownload }) {
   const { theme } = useTheme();
-  const api = useMemo(() => makeYoutubeApi(token), [token]);
+  const api = useMemo(() => makeYoutubeApi(), []);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [suggestions, setSuggestions] = useState([]);

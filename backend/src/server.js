@@ -2,15 +2,10 @@ require('dotenv').config();
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
-const { authenticate, signToken, verifyToken, authMiddleware } = require('./auth');
-const { pool, initDB } = require('./db');
 const { fcmEnabled } = require('./fcm');
 const shortsFeed = require('./shortsFeed');
 const path = require('path');
-const crypto = require('crypto');
-const { v4: uuidv4 } = require('uuid');
-const { upload } = require('./media');
-const { readFileSync } = require('fs');
+const os = require('os');
 
 const app = express();
 const server = http.createServer(app);
@@ -26,11 +21,11 @@ if (fs.existsSync(FRONTEND_DIST)) {
 }
 
 // YouTube (Home video grid) feed — regular-length videos, not Shorts.
-app.get('/api/youtube/feed', authMiddleware, async (req, res) => {
+app.get('/api/youtube/feed', async (req, res) => {
   const { category = 'recommended', pageToken } = req.query;
   const valid = yt.homeCategories().map((c) => c.id);
   if (category === 'recommended') {
-    const username = (req.user && req.user.username) || 'anon';
+    const username = req.ip || 'local';
     const seeds = parseSeedList(req.query.seeds);
     const exclude = parseSeedList(req.query.exclude).filter((v) => YTID.test(v));
     const nonce = Number(req.query.nonce) || 0;
@@ -128,7 +123,7 @@ app.get('/api/youtube/feed', authMiddleware, async (req, res) => {
 });
 
 // YouTube categories list.
-app.get('/api/youtube/categories', authMiddleware, async (req, res) => {
+app.get('/api/youtube/categories', async (req, res) => {
   try {
     res.json({ categories: yt.homeCategories() });
   } catch (e) {
@@ -288,7 +283,7 @@ async function recommendedFeed(username, seeds, exclude, nonce, pageToken, force
   return { videos: slice, nextToken: hasMore ? `rec:${st.idx}` : null, hasMore, cached: !rebuild };
 }
 
-app.get('/api/yt/search', authMiddleware, async (req, res) => {
+app.get('/api/yt/search', async (req, res) => {
   try {
     const q = String(req.query.q || '').trim().slice(0, 200);
     if (!q) return res.status(400).json({ error: 'q is required' });
@@ -302,7 +297,7 @@ app.get('/api/yt/search', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/yt/suggestions', authMiddleware, async (req, res) => {
+app.get('/api/yt/suggestions', async (req, res) => {
   try {
     const q = String(req.query.q || '').trim().slice(0, 100);
     if (!q) return json({ suggestions: [] });
@@ -314,7 +309,7 @@ app.get('/api/yt/suggestions', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/yt/channel/:channelId', authMiddleware, async (req, res) => {
+app.get('/api/yt/channel/:channelId', async (req, res) => {
   try {
     const channelId = String(req.params.channelId || '');
     if (!/^UC[a-zA-Z0-9_-]{22}$/.test(channelId)) return res.status(400).json({ error: 'Invalid channel id' });
@@ -329,7 +324,7 @@ app.get('/api/yt/channel/:channelId', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/yt/playlist/:playlistId', authMiddleware, async (req, res) => {
+app.get('/api/yt/playlist/:playlistId', async (req, res) => {
   try {
     const playlistId = String(req.params.playlistId || '');
     if (!ID.test(playlistId) || playlistId.startsWith('VL')) {
@@ -345,7 +340,7 @@ app.get('/api/yt/playlist/:playlistId', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/yt/subfeed', authMiddleware, async (req, res) => {
+app.get('/api/yt/subfeed', async (req, res) => {
   try {
     const ids = String(req.query.channels || '')
       .split(',')
@@ -396,7 +391,7 @@ app.get('/api/yt/subfeed', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/yt/video/:videoId', authMiddleware, async (req, res) => {
+app.get('/api/yt/video/:videoId', async (req, res) => {
   try {
     const videoId = String(req.params.videoId || '');
     if (!YTID.test(videoId)) return res.status(400).json({ error: 'Invalid video id' });
@@ -417,7 +412,7 @@ app.get('/api/yt/video/:videoId', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/yt/related/:videoId', authMiddleware, async (req, res) => {
+app.get('/api/yt/related/:videoId', async (req, res) => {
   try {
     const videoId = String(req.params.videoId || '');
     if (!YTID.test(videoId)) return res.status(400).json({ error: 'Invalid video id' });
@@ -430,7 +425,7 @@ app.get('/api/yt/related/:videoId', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/yt/sponsorblock/:videoId', authMiddleware, async (req, res) => {
+app.get('/api/yt/sponsorblock/:videoId', async (req, res) => {
   try {
     const videoId = String(req.params.videoId || '');
     if (!YTID.test(videoId)) return res.status(400).json({ error: 'Invalid video id' });
@@ -441,7 +436,7 @@ app.get('/api/yt/sponsorblock/:videoId', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/yt/dislikes/:videoId', authMiddleware, async (req, res) => {
+app.get('/api/yt/dislikes/:videoId', async (req, res) => {
   try {
     const videoId = String(req.params.videoId || '');
     if (!YTID.test(videoId)) return res.status(400).json({ error: 'Invalid video id' });
@@ -462,12 +457,8 @@ app.get('/api/yt/dislikes/:videoId', authMiddleware, async (req, res) => {
 // forwarded. Mobile keeps resolving streams on-device and does not use these.
 
 function mediaAuth(req, res, next) {
-  const header = req.headers.authorization || '';
-  const headerToken = header.startsWith('Bearer ') ? header.slice(7) : header;
-  const token = headerToken || String(req.query.token || '');
-  const user = token ? verifyToken(token) : null;
-  if (!user) return res.status(401).json({ error: 'Unauthorized' });
-  req.user = user;
+  // Account-free: playback and media proxying are public. Requests are still
+  // rate-limited by the proxy itself; no identity is required.
   next();
 }
 
@@ -539,7 +530,7 @@ async function downloadStreams(videoId) {
   return ytdlpStreams(videoId);
 }
 
-app.get('/api/yt/streams/:videoId', authMiddleware, async (req, res) => {
+app.get('/api/yt/streams/:videoId', async (req, res) => {
   try {
     const videoId = String(req.params.videoId || '');
     if (!YTID.test(videoId)) return res.status(400).json({ error: 'Invalid video id' });
@@ -789,6 +780,158 @@ app.get('/api/yt/media/:videoId', mediaAuth, async (req, res) => {
   }
 });
 
+// Adaptive DASH manifest for the in-browser player. Segment BaseURLs point at
+// the public /api/yt/media byte proxy, so no auth or signed googlevideo URL is
+// exposed to the client.
+app.get('/api/yt/dash/:videoId', async (req, res) => {
+  const videoId = String(req.params.videoId || '');
+  if (!YTID.test(videoId)) return res.status(400).json({ error: 'Invalid video id' });
+  try {
+    const mpd = await yt.dashMpd(videoId, null);
+    res.set('Content-Type', 'application/dash+xml');
+    res.set('Cache-Control', 'private, max-age=300');
+    res.send(mpd);
+  } catch (e) {
+    console.error('yt:dash error', e.message);
+    res.status(502).json({ error: 'dash unavailable', detail: String(e.message).slice(0, 200) });
+  }
+});
+
+// ---- Download jobs (public, account-free) -----------------------------------
+// The web download menu creates a job, polls its status and then saves the
+// finished file. Jobs live only in memory; each finished file is deleted as
+// soon as it has been handed to the browser.
+const downloadJobs = new Map();
+const DOWNLOAD_JOB_TTL_MS = 30 * 60 * 1000;
+
+function publicDownloadJob(job) {
+  return {
+    jobId: job.jobId,
+    videoId: job.videoId,
+    kind: job.kind,
+    title: job.title,
+    status: job.status,
+    phase: job.phase,
+    progress: job.progress,
+    bytesDone: job.bytesDone,
+    bytesTotal: job.bytesTotal,
+    downloadUrl: job.status === 'done' ? `/api/yt/downloads/${job.jobId}/file` : null,
+    error: job.error || '',
+  };
+}
+
+function pruneDownloadJobs() {
+  const now = Date.now();
+  for (const [id, job] of downloadJobs) {
+    if (now - job.createdAt < DOWNLOAD_JOB_TTL_MS) continue;
+    try { if (job.dest) fs.unlinkSync(job.dest); } catch (e) {}
+    downloadJobs.delete(id);
+  }
+}
+
+app.post('/api/yt/downloads', async (req, res) => {
+  pruneDownloadJobs();
+  const body = req.body || {};
+  const videoId = String(body.videoId || '');
+  if (!YTID.test(videoId)) return res.status(400).json({ error: 'Invalid video id' });
+  const kind = body.kind === 'audio' ? 'audio' : 'video';
+  const ext = kind === 'audio' ? (body.ext === 'webm' ? 'webm' : 'm4a') : 'mp4';
+  const height = Math.max(0, Math.min(4320, parseInt(body.height, 10) || 0));
+  const jobId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const dest = path.join(os.tmpdir(), `youjey-dl-${jobId}.${ext}`);
+  const job = {
+    jobId,
+    videoId,
+    kind,
+    title: String(body.title || '').slice(0, 160),
+    status: 'resolving',
+    phase: kind === 'audio' ? 'Extracting audio…' : 'Downloading video…',
+    progress: 0,
+    bytesDone: 0,
+    bytesTotal: Math.max(0, Number(body.size) || 0),
+    dest,
+    ext,
+    createdAt: Date.now(),
+    cancelled: false,
+  };
+  downloadJobs.set(jobId, job);
+  res.json(publicDownloadJob(job));
+
+  const timer = setInterval(() => {
+    try {
+      const st = fs.statSync(job.dest);
+      job.bytesDone = st.size;
+      if (job.bytesTotal > 0) {
+        job.progress = Math.min(95, Math.round((st.size / job.bytesTotal) * 100));
+      }
+    } catch (e) {}
+  }, 1000);
+  if (timer.unref) timer.unref();
+
+  (async () => {
+    try {
+      job.status = 'downloading';
+      await ytFormat.downloadFormat(
+        videoId,
+        { kind, height, audioExt: ext },
+        dest,
+        { isCancelled: () => job.cancelled },
+      );
+      if (job.cancelled) {
+        job.status = 'cancelled';
+        job.phase = 'Cancelled';
+        try { fs.unlinkSync(dest); } catch (e) {}
+        return;
+      }
+      job.status = 'done';
+      job.phase = 'Ready';
+      job.progress = 100;
+      try {
+        const st = fs.statSync(dest);
+        job.bytesDone = st.size;
+        job.bytesTotal = st.size;
+      } catch (e) {}
+    } catch (e) {
+      job.status = job.cancelled ? 'cancelled' : 'error';
+      job.phase = job.cancelled ? 'Cancelled' : 'Download failed';
+      job.error = job.cancelled ? '' : String(e.message || 'download failed').slice(0, 200);
+    } finally {
+      clearInterval(timer);
+    }
+  })();
+});
+
+app.get('/api/yt/downloads/:jobId', (req, res) => {
+  const job = downloadJobs.get(String(req.params.jobId || ''));
+  if (!job) return res.status(404).json({ error: 'Unknown download job' });
+  res.json(publicDownloadJob(job));
+});
+
+app.post('/api/yt/downloads/:jobId/cancel', (req, res) => {
+  const job = downloadJobs.get(String(req.params.jobId || ''));
+  if (!job) return res.status(404).json({ error: 'Unknown download job' });
+  job.cancelled = true;
+  if (job.status === 'resolving' || job.status === 'downloading') {
+    job.status = 'cancelled';
+    job.phase = 'Cancelled';
+  }
+  res.json(publicDownloadJob(job));
+});
+
+app.get('/api/yt/downloads/:jobId/file', (req, res) => {
+  const job = downloadJobs.get(String(req.params.jobId || ''));
+  if (!job || job.status !== 'done' || !job.dest || !fs.existsSync(job.dest)) {
+    return res.status(404).json({ error: 'Download not ready' });
+  }
+  const filename = job.kind === 'audio'
+    ? `youjey-${job.videoId}.${job.ext}`
+    : `youjey-${job.videoId}.mp4`;
+  res.download(job.dest, filename, () => {
+    try { fs.unlinkSync(job.dest); } catch (e) {}
+    downloadJobs.delete(job.jobId);
+  });
+});
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({ app: 'YouJey', status: 'running' });
@@ -812,7 +955,7 @@ app.get('/api/config', (req, res) => {
   res.json(config);
 });
 
-// Startup FCM diagnostics - runs after initDB() so we can see config state
+// Startup FCM diagnostics - logs whether server-side push credentials exist.
 function logFcmStartupStatus() {
   const hasB64 = !!process.env.FIREBASE_SERVICE_ACCOUNT_B64;
   const hasParts = !!(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY);
@@ -832,175 +975,6 @@ function logFcmStartupStatus() {
   }
 }
 
-async function lookupUserId(username) {
-  const r = await pool.query('SELECT id FROM users WHERE username = $1', [username]);
-  return r.rows[0] ? r.rows[0].id : null;
-}
-
-// Register (or refresh) the FCM push token for this device. Called by the
-// Android app and the web client after login; without it push jobs cannot be
-// delivered. Safe to call repeatedly (token is unique).
-app.post('/api/devices/token', authMiddleware, async (req, res) => {
-  try {
-    const { token, platform, deviceId } = req.body || {};
-    if (!token || typeof token !== 'string') {
-      return res.status(400).json({ error: 'token required' });
-    }
-    const userId = await lookupUserId(req.user.username);
-    if (!userId) return res.status(401).json({ error: 'Account not provisioned' });
-    await pool.query(
-      `INSERT INTO device_tokens (user_id, fcm_token, platform, device_id, is_active, updated_at)
-       VALUES ($1, $2, $3, $4, TRUE, NOW())
-       ON CONFLICT (fcm_token) DO UPDATE
-         SET user_id = EXCLUDED.user_id,
-             platform = EXCLUDED.platform,
-             device_id = EXCLUDED.device_id,
-             is_active = TRUE,
-             updated_at = NOW()`,
-      [userId, token, platform || 'android', deviceId || null]
-    );
-    res.json({ ok: true });
-  } catch (e) {
-    console.error('devices:token error', e.message);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Unregister this device's push token (logout / uninstall).
-app.post('/api/devices/token/deactivate', authMiddleware, async (req, res) => {
-  try {
-    const { token, deviceId } = req.body || {};
-    const userId = await lookupUserId(req.user.username);
-    if (!userId) return res.status(401).json({ error: 'Account not provisioned' });
-    if (token) {
-      await pool.query(
-        'UPDATE device_tokens SET is_active = FALSE, updated_at = NOW() WHERE fcm_token = $1 AND user_id = $2',
-        [token, userId]
-      );
-    } else if (deviceId) {
-      await pool.query(
-        'UPDATE device_tokens SET is_active = FALSE, updated_at = NOW() WHERE device_id = $1 AND user_id = $2',
-        [deviceId, userId]
-      );
-    }
-    res.json({ ok: true });
-  } catch (e) {
-    console.error('devices:token:deactivate error', e.message);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Login endpoint
-app.post('/api/login', async (req, res) => {
-  const { username, password } = req.body;
-  const user = authenticate(username, password);
-  if (!user) return res.status(401).json({ error: 'Invalid username or password' });
-
-  const token = signToken(user);
-
-  try {
-    const result = await pool.query(
-      `SELECT id, username, display_name, bio, profile_pic_url FROM users WHERE username = $1`,
-      [user.username]
-    );
-    const dbUser = result.rows[0];
-    if (!dbUser) {
-      return res.status(401).json({ error: 'Account not provisioned' });
-    }
-    res.json({ token, user: { id: dbUser.id, username: dbUser.username, displayName: dbUser.display_name, bio: dbUser.bio, profilePic: dbUser.profile_pic_url } });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Current user's profile (used to refresh bio / avatar after login).
-app.get('/api/user', authMiddleware, async (req, res) => {
-  try {
-    const r = await pool.query(
-      'SELECT id, username, display_name, bio, profile_pic_url FROM users WHERE username = $1',
-      [req.user.username]
-    );
-    const u = r.rows[0];
-    if (!u) return res.status(401).json({ error: 'Account not provisioned' });
-    res.json({
-      id: u.id,
-      username: u.username,
-      displayName: u.display_name,
-      bio: u.bio,
-      profilePic: u.profile_pic_url,
-    });
-  } catch (e) {
-    console.error('user error', e.message);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Upload a profile picture (or any user attachment). Bytes live in Postgres
-// (stored_media) so no external object store is needed; the returned URL is a
-// stable, unguessable /api/media/<uuid> path.
-app.post('/api/upload', authMiddleware, upload.single('file'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: 'file required' });
-    const ext = path.extname(req.file.originalname || '').slice(0, 10);
-    const filename = `${uuidv4()}${ext}`;
-    await pool.query(
-      'INSERT INTO stored_media (filename, mimetype, size, data) VALUES ($1, $2, $3, $4)',
-      [filename, req.file.mimetype || 'application/octet-stream', req.file.size, req.file.buffer]
-    );
-    res.json({ url: `/api/media/${filename}` });
-  } catch (e) {
-    console.error('upload error', e.message);
-    res.status(500).json({ error: 'Upload failed' });
-  }
-});
-
-// Serve an uploaded file. Filenames are random UUIDs, so this is safe to expose
-// without a bearer token (browsers cannot attach auth headers to <img> tags).
-app.get('/api/media/:filename', async (req, res) => {
-  try {
-    const filename = String(req.params.filename || '');
-    if (!/^[a-zA-Z0-9._-]{1,120}$/.test(filename)) {
-      return res.status(400).json({ error: 'Invalid filename' });
-    }
-    const r = await pool.query('SELECT mimetype, data FROM stored_media WHERE filename = $1', [filename]);
-    if (!r.rows[0]) return res.status(404).json({ error: 'Not found' });
-    res.set('Content-Type', r.rows[0].mimetype);
-    res.set('Cache-Control', 'public, max-age=31536000, immutable');
-    res.send(r.rows[0].data);
-  } catch (e) {
-    console.error('media error', e.message);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Update the signed-in user's profile.
-app.put('/api/profile', authMiddleware, async (req, res) => {
-  try {
-    const userId = await lookupUserId(req.user.username);
-    if (!userId) return res.status(401).json({ error: 'Account not provisioned' });
-    const { displayName, bio, profilePic } = req.body || {};
-    const sets = [];
-    const vals = [];
-    let i = 1;
-    if (typeof profilePic === 'string') { sets.push(`profile_pic_url = $${i++}`); vals.push(profilePic.slice(0, 2000)); }
-    if (typeof displayName === 'string' && displayName.trim()) { sets.push(`display_name = $${i++}`); vals.push(displayName.trim().slice(0, 100)); }
-    if (typeof bio === 'string') { sets.push(`bio = $${i++}`); vals.push(bio.slice(0, 500)); }
-    if (!sets.length) return res.status(400).json({ error: 'Nothing to update' });
-    vals.push(userId);
-    const r = await pool.query(
-      `UPDATE users SET ${sets.join(', ')} WHERE id = $${i}
-       RETURNING id, username, display_name, bio, profile_pic_url`,
-      vals
-    );
-    const u = r.rows[0];
-    res.json({ user: { id: u.id, username: u.username, displayName: u.display_name, bio: u.bio, profilePic: u.profile_pic_url } });
-  } catch (e) {
-    console.error('profile error', e.message);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
 // YouJey: simplified version endpoint
 app.get('/api/version', (req, res) => {
   res.json({
@@ -1011,23 +985,59 @@ app.get('/api/version', (req, res) => {
   });
 });
 
-// Shorts feed - YouTube short videos
-app.post('/api/shorts/feed', authMiddleware, async (req, res) => {
+// Public list of Shorts categories (no auth).
+app.get('/api/shorts/categories', (req, res) => {
   try {
-    const category = req.query.category || 'trending';
+    res.json({ categories: shortsFeed.categories() });
+  } catch (e) {
+    console.error('shorts:categories error', e.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Shorts feed - YouTube short videos. Public and account-free: GET is used by
+// the simple fallback path, POST is kept for older clients.
+async function shortsFeedHandler(req, res) {
+  try {
+    const body = req.method === 'POST' ? (req.body || {}) : {};
+    const category = body.category || req.query.category || 'trending';
+    const excludeRaw = body.exclude != null ? body.exclude : req.query.exclude;
     const result = await shortsFeed.feed(category, req.query.nextToken, req.query.refresh, {
-      key: req.user ? req.user.username : 'anon',
-      exclude: req.query.exclude ? JSON.parse(req.query.exclude) : [],
+      key: req.ip || 'local',
+      exclude: parseIdList(excludeRaw),
     });
     res.json(result);
   } catch (e) {
     console.error('shorts:feed error', e.message);
     res.status(502).json({ error: 'shorts feed unavailable', detail: e.message.slice(0, 200) });
   }
+}
+app.get('/api/shorts/feed', shortsFeedHandler);
+app.post('/api/shorts/feed', shortsFeedHandler);
+
+// Shorts refresh - returns a curated 50-clip cycle from the client's local
+// recommendation seeds. No account or session is involved.
+app.post('/api/shorts/refresh', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const category = body.category || req.query.category || 'trending';
+    const nonce = String(body.nonce || body.requestId || '');
+    const result = await shortsFeed.cycle(category, {
+      key: req.ip || 'local',
+      seeds: parseSeedList(body.seeds),
+      exclude: parseIdList(body.exclude),
+      nonce,
+      force: /^refresh-/.test(nonce),
+    });
+    res.json(result);
+  } catch (e) {
+    console.error('shorts:refresh error', e.message);
+    res.status(502).json({ error: 'shorts refresh unavailable', detail: e.message.slice(0, 200) });
+  }
 });
 
 // YouJey: reels report (shared "this clip will not play" signal)
-app.post('/api/reels/report', authMiddleware, (req, res) => {
+app.post('/api/reels/report', (req, res) => {
   try {
     const { category, videoIds } = req.body || {};
     if (!Array.isArray(videoIds) || !videoIds.length) {
@@ -1038,7 +1048,7 @@ app.post('/api/reels/report', authMiddleware, (req, res) => {
       .filter((id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id))
       .slice(0, 20);
 
-    const uid = String((req.user && (req.user.id || req.user._id || req.user.username)) || req.ip || 'anon');
+    const uid = String(req.ip || 'local');
     const now = Date.now();
     const r = reelsReportRate.get(uid);
     if (r) {
@@ -1063,7 +1073,7 @@ app.post('/api/reels/report', authMiddleware, (req, res) => {
 
 // ---------------------------------------------------------------------------
 // YouJey: YouTube feed categories
-app.get('/api/youtube/categories', authMiddleware, async (req, res) => {
+app.get('/api/youtube/categories', async (req, res) => {
   try {
     res.json({ categories: yt.homeCategories() });
   } catch (e) {
@@ -1075,7 +1085,7 @@ app.get('/api/youtube/categories', authMiddleware, async (req, res) => {
 // ---------------------------------------------------------------------------
 // YouJey: Search endpoint
 // ---------------------------------------------------------------------------
-app.get('/api/youjey/search', authMiddleware, async (req, res) => {
+app.get('/api/youjey/search', async (req, res) => {
   try {
     const q = String(req.query.q || '').trim().slice(0, 200);
     if (!q) return res.status(400).json({ error: 'q is required' });
@@ -1091,7 +1101,7 @@ app.get('/api/youjey/search', authMiddleware, async (req, res) => {
 // ---------------------------------------------------------------------------
 // YouJey: Channel info endpoint
 // ---------------------------------------------------------------------------
-app.get('/api/youjey/channel/:channelId', authMiddleware, async (req, res) => {
+app.get('/api/youjey/channel/:channelId', async (req, res) => {
   try {
     const channelId = String(req.params.channelId || '');
     if (!/^UC[a-zA-Z0-9_-]{22}$/.test(channelId)) return res.status(400).json({ error: 'Invalid channel id' });
@@ -1109,7 +1119,7 @@ app.get('/api/youjey/channel/:channelId', authMiddleware, async (req, res) => {
 // ---------------------------------------------------------------------------
 // YouJey: Playlist endpoint
 // ---------------------------------------------------------------------------
-app.get('/api/youjey/playlist/:playlistId', authMiddleware, async (req, res) => {
+app.get('/api/youjey/playlist/:playlistId', async (req, res) => {
   try {
     const playlistId = String(req.params.playlistId || '');
     if (!ID.test(playlistId) || playlistId.startsWith('VL')) {
@@ -1128,7 +1138,7 @@ app.get('/api/youjey/playlist/:playlistId', authMiddleware, async (req, res) => 
 // ---------------------------------------------------------------------------
 // YouJey: Subfeed endpoint (channels we follow)
 // ---------------------------------------------------------------------------
-app.get('/api/youjey/subfeed', authMiddleware, async (req, res) => {
+app.get('/api/youjey/subfeed', async (req, res) => {
   try {
     const ids = String(req.query.channels || '')
       .split(',')
@@ -1182,11 +1192,8 @@ app.get('/api/youjey/subfeed', authMiddleware, async (req, res) => {
 // ---------------------------------------------------------------------------
 // YouJey: FCM status endpoint (simplified - removed chat-specific)
 // ---------------------------------------------------------------------------
-app.get('/api/fcm/status', authMiddleware, async (req, res) => {
+app.get('/api/fcm/status', async (req, res) => {
   try {
-    const user = req.user;
-    if (!user) return res.status(401).json({ error: 'Unauthorized' });
-
     const adminEnabled = fcmEnabled();
     const projectId = adminEnabled ? (() => {
       try {
@@ -1208,22 +1215,38 @@ app.get('/api/fcm/status', authMiddleware, async (req, res) => {
   }
 });
 
+// Serve the built web client for any non-API route. This makes /, /shorts and
+// deep links work when the React SPA is deployed behind this backend.
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/')) return next();
+  const indexPath = path.join(FRONTEND_DIST, 'index.html');
+  if (fs.existsSync(indexPath)) return res.sendFile(indexPath);
+  res.status(200).type('html').send(
+    '<!doctype html><meta charset="utf-8"><title>YouJey</title>' +
+    '<body style="font-family:system-ui;background:#100B1A;color:#f4f1fa;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">' +
+    '<div style="text-align:center;max-width:520px;padding:24px">' +
+    '<h1 style="color:#8B5CF6;margin:0 0 8px">YouJey</h1>' +
+    '<p>The web client is not built on this server yet.</p>' +
+    '<p style="color:#9d93b3;font-size:14px">The backend API is running. Build <code>frontend/</code> so <code>frontend/dist</code> exists, then redeploy.</p>' +
+    '<p style="color:#9d93b3;font-size:14px">API health: <a style="color:#8B5CF6" href="/api/health">/api/health</a></p>' +
+    '</div></body>'
+  );
+});
+
 // ---------------------------------------------------------------------------
 // YouJey: Startup
 // ---------------------------------------------------------------------------
-async function startServer() {
-  await initDB();
+function startServer() {
   logFcmStartupStatus();
-  
+
   server.listen(process.env.PORT || 10000, () => {
     console.log(`🚀 YouJey backend running on port ${process.env.PORT || 10000}`);
     console.log(`📝 Application ID: YouJey`);
-    console.log(`🔐 Auth: JWT-based authentication preserved`);
+    console.log(`🔓 Auth: none (account-free app)`);
     console.log(`📺 YouTube: All endpoints preserved`);
-    console.log(`⚠️  Chat: Removed`);
   });
 }
 
-startServer().catch(console.error);
+startServer();
 
 module.exports = { app, server };

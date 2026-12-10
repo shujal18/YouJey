@@ -17,21 +17,19 @@ function mimeFromUrl(url) {
   }
 }
 
-export function mediaProxyUrl(videoId, token, itag = 'best', maxHeight = 0) {
-  const t = encodeURIComponent(token || '');
+export function mediaProxyUrl(videoId, itag = 'best', maxHeight = 0) {
   const cap = maxHeight > 0 ? `&maxHeight=${encodeURIComponent(maxHeight)}` : '';
-  return `${SERVER_URL}/api/yt/media/${encodeURIComponent(videoId)}?itag=${encodeURIComponent(itag)}&token=${t}${cap}`;
+  return `${SERVER_URL}/api/yt/media/${encodeURIComponent(videoId)}?itag=${encodeURIComponent(itag)}${cap}`;
 }
 
 // Adaptive (video-only + audio-only) DASH manifest. Kept for compatibility with
 // the player's optional DASH path; its segment BaseURLs point back at the byte
 // proxy, so ExoPlayer never talks to googlevideo directly.
-export function dashProxyUrl(videoId, token) {
-  const t = encodeURIComponent(token || '');
-  return `${SERVER_URL}/api/yt/dash/${encodeURIComponent(videoId)}?token=${t}`;
+export function dashProxyUrl(videoId) {
+  return `${SERVER_URL}/api/yt/dash/${encodeURIComponent(videoId)}`;
 }
 
-async function fetchStreams(videoId, token, retry = false) {
+async function fetchStreams(videoId, retry = false) {
   const ac = new AbortController();
   // Metadata is an optimisation, not a hard dependency: the proxy accepts
   // itag=best and resolves the format itself. Keep this short so a slow
@@ -40,7 +38,6 @@ async function fetchStreams(videoId, token, retry = false) {
   try {
     const suffix = retry ? '?refresh=true' : '';
     const res = await fetch(`${SERVER_URL}/api/yt/streams/${encodeURIComponent(videoId)}${suffix}`, {
-      headers: { Authorization: `Bearer ${token || ''}` },
       signal: ac.signal,
     });
     if (!res.ok) throw new Error(`streams ${res.status}`);
@@ -53,7 +50,7 @@ async function fetchStreams(videoId, token, retry = false) {
 // Returns { videoId, videoUrl, audioUrl, height, itag }. `videoUrl` is always a
 // playable muxed progressive source. Never throws — it always hands back a
 // usable URL so the player can start.
-export async function getProxyPlayback(videoId, token, opts = {}) {
+export async function getProxyPlayback(videoId, opts = {}) {
   const maxHeight = opts.maxHeight || 720;
   const retry = opts.retry === true || opts.skipCache === true;
 
@@ -80,7 +77,7 @@ export async function getProxyPlayback(videoId, token, opts = {}) {
 
   // 2) Backend byte proxy (also works for videos the device client hides).
   try {
-    const data = await fetchStreams(videoId, token, retry);
+    const data = await fetchStreams(videoId, retry);
     const muxed = (data.formats || []).filter((f) => f && f.hasVideo && f.hasAudio);
     const withinCap = muxed
       .filter((f) => !f.height || f.height <= maxHeight)
@@ -90,8 +87,8 @@ export async function getProxyPlayback(videoId, token, opts = {}) {
     const audio = data.defaultAudio;
     return {
       videoId,
-      videoUrl: `${mediaProxyUrl(videoId, token, itag, maxHeight)}${retry ? `&_=${Date.now()}` : ''}`,
-      audioUrl: audio && audio.itag != null ? `${mediaProxyUrl(videoId, token, audio.itag)}${retry ? `&_=${Date.now()}` : ''}` : null,
+      videoUrl: `${mediaProxyUrl(videoId, itag, maxHeight)}${retry ? `&_=${Date.now()}` : ''}`,
+      audioUrl: audio && audio.itag != null ? `${mediaProxyUrl(videoId, audio.itag)}${retry ? `&_=${Date.now()}` : ''}` : null,
       videoMime: (pick && pick.mimeType) || '',
       audioMime: (audio && audio.mimeType) || '',
       videoHasAudio: !!(pick && pick.hasAudio),
@@ -102,7 +99,7 @@ export async function getProxyPlayback(videoId, token, opts = {}) {
   } catch (e) {
     return {
       videoId,
-      videoUrl: mediaProxyUrl(videoId, token, 'best', maxHeight),
+      videoUrl: mediaProxyUrl(videoId, 'best', maxHeight),
       audioUrl: null,
       videoMime: '',
       audioMime: '',

@@ -7,11 +7,10 @@ services:
     startCommand: npm --prefix backend run start
     plan: starter
     envVars:
-      - key: DATABASE_URL
-        sync: false
-      - key: JWT_SECRET
-        sync: false
       - key: FIREBASE_SERVICE_ACCOUNT_B64
+        sync: false
+      # Optional YouTube Data API fallback. The innertube client is primary.
+      - key: YOUTUBE_API_KEY
         sync: false
       # Optional. On a datacenter IP (Render) YouTube may answer the player
       # request with LOGIN_REQUIRED ("Sign in to confirm you're not a bot").

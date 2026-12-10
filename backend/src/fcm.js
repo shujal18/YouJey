@@ -195,13 +195,9 @@ async function sendPush({ tokens, notification, data }) {
 }
 
 async function deactivateTokens(tokens) {
+  // Account-free: push tokens are no longer stored in a database, so there is
+  // nothing to scrub server-side. Kept as a no-op for API compatibility.
   if (!tokens || !tokens.length) return;
-  const { pool } = require('./db');
-  try {
-    await pool.query('UPDATE device_tokens SET is_active = FALSE, updated_at = NOW() WHERE fcm_token = ANY($1)', [tokens]);
-  } catch (e) {
-    console.error('Failed to deactivate invalid FCM tokens:', e.message);
-  }
 }
 
 module.exports = { sendPush, deactivateTokens, fcmEnabled: () => ensureInitialized() };

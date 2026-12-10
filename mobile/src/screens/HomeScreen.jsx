@@ -8,7 +8,7 @@ import YoutubeHomeScreen from './YoutubeHomeScreen';
 import DownloadsScreen from './DownloadsScreen';
 import BottomTabBar from '../components/BottomTabBar';
 
-export default function HomeScreen({ user, token, onOpenSettings, registerBackHandler }) {
+export default function HomeScreen({ onOpenSettings, registerBackHandler }) {
   const { theme } = useTheme();
   const [tab, setTab] = useState('home');
   const tabRef = useRef(tab);
@@ -48,7 +48,6 @@ export default function HomeScreen({ user, token, onOpenSettings, registerBackHa
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       {tab === 'home' && (
         <YoutubeHomeScreen
-          token={token}
           refreshTick={homeRefreshTick}
           onOpenSettings={onOpenSettings}
           onChangeToShorts={openShortsTab}
@@ -57,7 +56,7 @@ export default function HomeScreen({ user, token, onOpenSettings, registerBackHa
       )}
 
       {tab === 'shorts' && (
-        <ReelsScreen token={token} user={user} refreshTick={reelsRefreshTick} onBack={openHomeTab} />
+        <ReelsScreen refreshTick={reelsRefreshTick} onBack={openHomeTab} />
       )}
 
       {tab === 'downloads' && (

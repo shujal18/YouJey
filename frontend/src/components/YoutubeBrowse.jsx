@@ -45,11 +45,10 @@ export function thumbnailUrlFor(item) {
   return vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : '';
 }
 
-function useApi(token) {
+function useApi() {
   return useMemo(() => {
-    const headers = { Authorization: `Bearer ${token}` };
     async function get(path) {
-      const res = await fetch(`${API}${path}`, { headers });
+      const res = await fetch(`${API}${path}`);
       if (!res.ok) throw new Error(`api ${res.status}`);
       return res.json();
     }
@@ -71,7 +70,7 @@ function useApi(token) {
       },
       playlist: (id, nextToken) => get(`/api/yt/playlist/${encodeURIComponent(id)}${nextToken ? `?token=${encodeURIComponent(nextToken)}` : ''}`),
     };
-  }, [token]);
+  }, []);
 }
 
 function GridCard({ item, onPlay, onOpenChannel, onDownload, downloaded }) {
@@ -159,9 +158,9 @@ const CHANNEL_TABS = [
   { id: 'playlists', label: 'Playlists' },
 ];
 
-export default function YoutubeBrowse({ token, initialView = 'search', initialQuery = '', onPlay, onDownload, dlMap = {} }) {
+export default function YoutubeBrowse({ initialView = 'search', initialQuery = '', onPlay, onDownload, dlMap = {} }) {
   const { theme } = useTheme();
-  const api = useApi(token);
+  const api = useApi();
   const [view, setView] = useState(initialView);
   const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState('all');

@@ -1,17 +1,8 @@
-import React, { useEffect } from 'react';
-import { AuthProvider, useAuth } from './services/AuthContext';
-import LoginScreen from './screens/LoginScreen';
+import React from 'react';
 import HomeLayout from './screens/HomeLayout';
 
-function Root() {
-  const { user } = useAuth();
-  return user ? <HomeLayout /> : <LoginScreen />;
-}
-
+// YouJey is account-free: the app always opens straight into the home feed.
+// There is no login screen, registration or authentication gate.
 export default function App() {
-  return (
-    <AuthProvider>
-      <Root />
-    </AuthProvider>
-  );
+  return <HomeLayout />;
 }

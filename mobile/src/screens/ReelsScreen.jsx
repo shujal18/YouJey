@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -215,7 +215,7 @@ async function saveCachedCycle(userId, videos) {
   } catch (e) {}
 }
 
-export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
+export default function ReelsScreen({ refreshTick = 0, onBack }) {
   const { theme } = useTheme();
   const category = 'trending';
   const [activeIdx, setActiveIdx] = useState(0);
@@ -267,11 +267,6 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
   const skipToIndexRef = useRef(null);
   const settleToIndexRef = useRef(null);
   const prevRefreshTickRef = useRef(refreshTick);
-
-  const authHeaders = useMemo(() => ({
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${token || ''}`,
-  }), [token]);
 
   useEffect(() => { videosRef.current = videos; }, [videos]);
 
@@ -333,8 +328,8 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
       const arr = Array.from(set);
       seenSetRef.current = new Set(arr.slice(arr.length - SEEN_MAX_IDS));
     }
-    saveSeen(user.id, seenSetRef.current);
-  }, [user.id]);
+    saveSeen('local', seenSetRef.current);
+  }, []);
 
   const resolveFor = useCallback((item, opts = {}) => {
     if (!item || !item.videoId || !validateVideoId(item.videoId)) return Promise.resolve(null);
@@ -360,9 +355,9 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
         attempts: 1,
         timeout: 8000,
       };
-      const playback = await getProxyPlayback(id, token, streamOpts);
+      const playback = await getProxyPlayback(id, streamOpts);
       const needsMuxed = !!playback.audioUrl && playback.videoHasAudio === false;
-      let url = needsMuxed ? mediaProxyUrl(id, token, 'best', maxHeight) : playback.videoUrl;
+      let url = needsMuxed ? mediaProxyUrl(id, 'best', maxHeight) : playback.videoUrl;
       const isProxy = needsMuxed || playback.source === 'proxy' || /\/api\/yt\//.test(String(url));
       if (opts.retry && isProxy) url += `${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
       const entry = {
@@ -390,7 +385,7 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
       promise.finally(() => inflightStreamRef.current.delete(id)).catch(() => {});
     }
     return promise;
-  }, [token]);
+  }, []);
 
   const primeWindow = useCallback((index) => {
     const list = videosRef.current;
@@ -488,7 +483,7 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
 
     try {
       if (!seenLoadedRef.current) {
-        seenSetRef.current = await loadSeen(user.id);
+        seenSetRef.current = await loadSeen('local');
         seenLoadedRef.current = true;
       }
 
@@ -512,7 +507,7 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
 
       const { data, usedFallback } = await fetchShortsPayload(SERVER_URL, {
         category,
-        headers: authHeaders,
+        headers: { 'Content-Type': 'application/json' },
         body: { category, seeds, exclude, nonce, requestId: nonce },
       });
 
@@ -528,7 +523,7 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
       }
       if (!unique.length) throw new Error(data.message || 'No reels available right now');
 
-      saveCachedCycle(user.id, unique);
+      saveCachedCycle('local', unique);
       setCycleId(usedFallback ? null : (data.cycleId || null));
       setUsingFeedFallback(usedFallback);
       failedVideoIdsRef.current.clear();
@@ -587,7 +582,7 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
         loadingRef.current = false;
       }
     }
-  }, [authHeaders, user.id]);
+  }, []);
 
   function scrollOffsetReset() {
     if (flatListRef.current) {
@@ -619,7 +614,7 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
           try {
             const response = await fetch(`${SERVER_URL}/api/reels/report`, {
               method: 'POST',
-              headers: authHeaders,
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ videoIds: [item.videoId] }),
             });
             if (!response.ok) throw new Error(`report ${response.status}`);
@@ -630,7 +625,7 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
         },
       },
     ]);
-  }, [authHeaders]);
+  }, []);
 
   const toggleChannelSubscribe = useCallback(async () => {
     const item = videosRef.current[activeIndexRef.current];
@@ -651,14 +646,14 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
       try {
         const response = await fetch(`${SERVER_URL}/api/reels/report`, {
           method: 'POST',
-          headers: authHeaders,
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ videoIds: ids }),
         });
         if (response.ok) staleReportRef.current.clear();
       } catch (e) {}
     }, 10000);
     return () => clearInterval(interval);
-  }, [authHeaders]);
+  }, []);
 
   const settleToIndex = useCallback((index) => {
     const list = videosRef.current;
@@ -733,7 +728,7 @@ export default function ReelsScreen({ token, user, refreshTick = 0, onBack }) {
       if (!isMountedRef.current) return;
       requestIdRef.current += 1;
       loadingRef.current = false;
-      const cached = await loadCachedCycle(user.id);
+      const cached = await loadCachedCycle('local');
       if (!alive || !isMountedRef.current) return;
       if (cached && cached.length) {
         videosRef.current = cached;

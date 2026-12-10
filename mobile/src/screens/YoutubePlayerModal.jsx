@@ -34,7 +34,7 @@ function fmt(sec) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export default function YoutubePlayerModal({ item: initial, authHeaders, token, onClose, onOpenChannel, onOpenPlaylist, onDownload, dlMap }) {
+export default function YoutubePlayerModal({ item: initial, onClose, onOpenChannel, onOpenPlaylist, onDownload, dlMap }) {
   const { theme } = useTheme();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const videoSession = useVideoSession();
@@ -81,7 +81,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
     playlistNames();
   }, [playlistsDirty]);
 
-  const api = makeYoutubeApi(token);
+  const api = makeYoutubeApi();
 
   const loadVideo = (v) => {
     setCur(v);
@@ -105,7 +105,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
     // seconds on a cold backend, while metadata is still fetched in parallel.
     // getProxyPlayback falls back to itag=best, so the player can start even if
     // the metadata request fails entirely.
-    getProxyPlayback(v.videoId, token, { maxHeight: 720 })
+    getProxyPlayback(v.videoId, { maxHeight: 720 })
       .then((s) => {
         setStream(s);
         setLoading(false);
@@ -132,7 +132,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
     setUseDash(false);
     setMuxFallback(false);
     try {
-      const s = await getProxyPlayback(cur.videoId, token, { maxHeight: height });
+      const s = await getProxyPlayback(cur.videoId, { maxHeight: height });
       if (s) {
         setMaxHeight(height);
         setStream(s);
@@ -243,8 +243,8 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
   const useMuxed = muxFallback || deviceAdaptive;
   const streamSrc = audioOnly
     ? (stream?.audioUrl || stream?.videoUrl)
-    : (useMuxed ? mediaProxyUrl(cur.videoId, token, 'best', maxHeight) : (stream?.videoUrl || stream?.audioUrl));
-  const dashSrc = dashProxyUrl(cur.videoId, token);
+    : (useMuxed ? mediaProxyUrl(cur.videoId, 'best', maxHeight) : (stream?.videoUrl || stream?.audioUrl));
+  const dashSrc = dashProxyUrl(cur.videoId);
   const usingDash = (useDash || (needsDashAudio && !muxFallback)) && !audioOnly && !deviceAdaptive;
   const sourceUri = usingDash ? dashSrc : streamSrc;
   const sourceType = usingDash ? 'mpd' : 'mp4';
@@ -260,7 +260,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
       setTimeout(() => { recoveringRef.current = false; setStreaming(false); }, 1500);
       return;
     }
-    getProxyPlayback(cur.videoId, token, { maxHeight, retry: true })
+    getProxyPlayback(cur.videoId, { maxHeight, retry: true })
       .then((nextStream) => {
         setStream(nextStream);
         errorAttemptsRef.current = 0;
@@ -269,7 +269,7 @@ export default function YoutubePlayerModal({ item: initial, authHeaders, token, 
       })
       .catch(() => {})
       .finally(() => { recoveringRef.current = false; setStreaming(false); });
-  }, [cur.videoId, loading, maxHeight, muxFallback, playError, stream, token]);
+  }, [cur.videoId, loading, maxHeight, muxFallback, playError, stream]);
 
   const availableQualities = ['Auto'];
   if (stream?.height && stream.videoHasAudio !== false) availableQualities.push(`${stream.height}p`);

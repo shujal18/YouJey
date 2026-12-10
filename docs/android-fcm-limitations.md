@@ -5,9 +5,9 @@ download job finishes). Playback, search, Shorts and the feed do not depend on p
 
 ## What the app does
 
-- **Token registration.** After login the app posts its FCM token, platform and a stable
-  per-install `deviceId` to `POST /api/devices/token`. Logout calls
-  `POST /api/devices/token/deactivate`. Both are safe to call repeatedly.
+- **No registration.** The app is account-free; it requests notification permission and
+  creates the local channel at startup, but no FCM token is bound to a user or stored in
+  a backend database.
 - **Channel.** All notifications use the `youjey-notifications` channel, created at
   runtime by the app (high importance so it can pop while backgrounded).
 - **Payload.** The backend sends a `notification` block plus `data` for Android tokens so
@@ -39,7 +39,6 @@ download job finishes). Playback, search, Shorts and the feed do not depend on p
 - Background but process alive: tray notification appears and tapping opens the app.
 - Process killed: notification still appears via Play Services.
 - Android 13 permission denied: no popup, app continues to work.
-- Logout: token is deactivated server-side (`device_tokens.is_active = false`).
 
 ## Ops notes
 

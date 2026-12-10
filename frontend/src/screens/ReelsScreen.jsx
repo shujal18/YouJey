@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { RefreshCw, AlertTriangle, ArrowLeft, MoreVertical, Music2, Settings } from 'lucide-react';
 import { useTheme } from '../theme/ThemeContext';
 import { streamUrl, ytEgressBlocked, noteEgressBlocked } from '../components/YoutubePlayer';
@@ -52,8 +52,8 @@ function thumbnailUrlFor(item, quality = 'maxresdefault') {
   return vid ? `https://i.ytimg.com/vi/${vid}/${quality}.jpg` : '';
 }
 
-function mediaSrc(videoId, token, nonce, quality) {
-  const base = streamUrl(videoId, 'best', token, maxHeightFor(quality));
+function mediaSrc(videoId, nonce, quality) {
+  const base = streamUrl(videoId, 'best', maxHeightFor(quality));
   return nonce ? `${base}&_=${nonce}` : base;
 }
 
@@ -129,7 +129,7 @@ const FALLBACK_CATEGORIES = [
   { id: 'nepali', label: 'Nepali' },
 ];
 
-export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
+export default function ReelsScreen({ refreshTick = 0, onBack }) {
   const { theme } = useTheme();
   const [category, setCategory] = useState('trending');
   const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
@@ -205,11 +205,6 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
     };
   }, []);
 
-  const authHeaders = useMemo(() => ({
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${token || ''}`,
-  }), [token]);
-
   const showToast = useCallback((msg) => {
     setToast(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -218,7 +213,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${API}/api/shorts/categories`, { headers: authHeaders })
+    fetch(`${API}/api/shorts/categories`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('categories'))))
       .then((d) => {
         if (cancelled) return;
@@ -227,7 +222,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [authHeaders]);
+  }, []);
 
   const selectCategory = useCallback((id) => {
     if (id === category) return;
@@ -256,7 +251,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
       const nonce = opts.nonce || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const { data, usedFallback } = await fetchShortsPayload(API, {
         category: cat,
-        headers: authHeaders,
+        headers: { 'Content-Type': 'application/json' },
         body: { category: cat, seeds, exclude, nonce, requestId: nonce },
       });
       if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return;
@@ -300,7 +295,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
         inflightRef.current = false;
       }
     }
-  }, [authHeaders, showToast]);
+  }, [showToast]);
 
   useEffect(() => { fetchCycleRef.current = fetchCycle; }, [fetchCycle]);
 
@@ -365,7 +360,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
     const el = target === 0 ? el0 : el1;
     if (loadedVideoIdBySlotRef.current[target] !== videoId) {
       loadedVideoIdBySlotRef.current[target] = videoId;
-      el.src = mediaSrc(videoId, token, null, qualityRef.current);
+      el.src = mediaSrc(videoId, null, qualityRef.current);
       el.playbackRate = speedRef.current;
       el.load();
     }
@@ -384,7 +379,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
     if (nextId && nextId !== videoId) {
       if (loadedVideoIdBySlotRef.current[old] !== nextId) {
         loadedVideoIdBySlotRef.current[old] = nextId;
-        oldEl.src = mediaSrc(nextId, token, null, qualityRef.current);
+        oldEl.src = mediaSrc(nextId, null, qualityRef.current);
         oldEl.playbackRate = speedRef.current;
         oldEl.load();
       }
@@ -408,7 +403,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
         try { elCheck.play().catch(() => {}); } catch (e) {}
       }
     }, 300);
-  }, [token]);
+  }, []);
 
   const handleEnded = useCallback(() => {
     if (pausedRef.current) return;
@@ -429,7 +424,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
 
     if (!nativeBrokenRef.current && slot === activeSlotRef.current && retries < 1) {
       errorRetriesRef.current.set(vid, retries + 1);
-      el.src = mediaSrc(vid, token, Date.now(), qualityRef.current);
+      el.src = mediaSrc(vid, Date.now(), qualityRef.current);
       el.playbackRate = speedRef.current;
       el.load();
       if (!pausedRef.current) el.play().catch(() => {});
@@ -457,7 +452,7 @@ export default function ReelsScreen({ token, refreshTick = 0, onBack }) {
     } else {
       showToast('This Short is unavailable');
     }
-  }, [showToast, switchToIndex, token]);
+  }, [showToast, switchToIndex]);
 
   const handleSlotEnded = useCallback((slot) => {
     if (slot === activeSlotRef.current) handleEnded();

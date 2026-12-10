@@ -2,18 +2,15 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { SafeAreaView, StatusBar, View, Text, TouchableOpacity, BackHandler, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { loadSession, logout } from './src/services/auth';
-import { setAuthToken } from './src/services/downloadsStore';
 import { Icon } from './src/components/AppIcon';
 import { VideoSessionProvider } from './src/services/VideoSessionContext';
-import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import BatteryGuideScreen from './src/screens/BatteryGuideScreen';
 import { isAggressiveOem } from './src/services/battery';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { YouJeyColors } from './src/theme';
-import { startPush, stopPush, deactivateToken } from './src/services/notifications';
+import { startPush } from './src/services/notifications';
 
 const APP_LOCK_KEY = '@youjey_app_lock';
 const APP_LOCK_PIN_KEY = '@youjey_app_lock_pin';
@@ -23,7 +20,6 @@ function Shell() {
   const { theme, booted: themeBooted } = useTheme();
   const { width: winW } = useWindowDimensions();
   const keySize = winW < 360 ? 60 : winW < 410 ? 66 : 72;
-  const [session, setSession] = useState(null);
   const [booted, setBooted] = useState(false);
   const [initError, setInitError] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -37,7 +33,6 @@ function Shell() {
   const homeBackRef = useRef(null);
   const registerHomeBack = useCallback((fn) => { homeBackRef.current = fn; }, []);
   const openSettings = useCallback(() => setShowSettings(true), []);
-  const updateSessionUser = useCallback((u) => setSession((prev) => (prev ? { ...prev, user: u } : prev)), []);
 
   const handleLockKey = (k) => {
     if (k === '⌫') {
@@ -60,49 +55,27 @@ function Shell() {
     }
   };
 
-  const handleLogin = (user, token) => {
-    setSession({ user, token });
-    setAuthToken(token);
-    startPush(token).catch(() => {});
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    setAuthToken('');
-    stopPush();
-    try { await deactivateToken(); } catch (e) { console.warn('logout deactivate failed', e); }
-    setSession(null);
-    setShowSettings(false);
-  };
-
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const s = await loadSession();
-        if (!mounted) return;
-        setSession(s);
-        if (s) {
-          setAuthToken(s.token);
-          startPush(s.token).catch(() => {});
-        }
+        // Account-free: no session is loaded or created. The app opens directly
+        // into the home feed; only optional device-level settings are read here.
         const lockEnabled = await AsyncStorage.getItem(APP_LOCK_KEY);
         const pin = await AsyncStorage.getItem(APP_LOCK_PIN_KEY);
         const lockOn = lockEnabled === 'true' && !!pin;
-        setAppLockEnabled(lockEnabled === 'true');
-        setAppLockPIN(pin || '');
-        if (lockOn) {
-          setShowLockScreen(true);
+        if (mounted) {
+          setAppLockEnabled(lockEnabled === 'true');
+          setAppLockPIN(pin || '');
+          if (lockOn) setShowLockScreen(true);
         }
         // First time on a phone with an aggressive battery manager (OPPO, realme,
         // vivo, Xiaomi, Huawei...): show the notification/battery setup guide once
         // so closed-app pop-ups actually work. Re-openable anytime from Settings.
-        if (s) {
-          const seen = await AsyncStorage.getItem(BATTERY_GUIDE_SEEN_KEY);
-          if (seen !== '1' && isAggressiveOem()) {
-            await AsyncStorage.setItem(BATTERY_GUIDE_SEEN_KEY, '1');
-            if (mounted && !lockOn) setShowBatteryGuide(true);
-          }
+        const seen = await AsyncStorage.getItem(BATTERY_GUIDE_SEEN_KEY);
+        if (seen !== '1' && isAggressiveOem()) {
+          await AsyncStorage.setItem(BATTERY_GUIDE_SEEN_KEY, '1');
+          if (mounted && !lockOn) setShowBatteryGuide(true);
         }
       } catch (e) {
         console.error('App initialization failed:', e);
@@ -111,6 +84,8 @@ function Shell() {
         if (mounted) setBooted(true);
       }
     })();
+    // Optional local notification channel setup; never blocks the app.
+    startPush().catch(() => {});
     return () => { mounted = false; };
   }, []);
 
@@ -198,17 +173,6 @@ function Shell() {
     );
   }
 
-  if (!session) {
-    return (
-      <>
-        <StatusBar barStyle="light-content" backgroundColor={YouJeyColors.primary} />
-        <SafeAreaView style={{ flex: 1 }}>
-          <LoginScreen onLogin={handleLogin} />
-        </SafeAreaView>
-      </>
-    );
-  }
-
   let content;
   if (showSettings) {
     content = (
@@ -216,11 +180,7 @@ function Shell() {
         <StatusBar barStyle={theme.isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
           <SettingsScreen
-            user={session.user}
-            token={session.token}
             onBack={() => setShowSettings(false)}
-            onLogout={handleLogout}
-            setUser={updateSessionUser}
             appLockEnabled={appLockEnabled}
             appLockPIN={appLockPIN}
             onAppLockChange={async (enabled, newPin) => {
@@ -240,8 +200,6 @@ function Shell() {
         <StatusBar barStyle={theme.isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
           <HomeScreen
-            user={session.user}
-            token={session.token}
             onOpenSettings={openSettings}
             registerBackHandler={registerHomeBack}
           />

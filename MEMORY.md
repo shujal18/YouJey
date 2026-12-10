@@ -16,17 +16,15 @@ out of scope.
 - Local-only user state (history, bookmarks, playlists, subscriptions) lives on the client
   (`mobile/src/services/library.js`, `frontend/src/services/recommendation.js`).
 
-## Accounts
+## No accounts
 
-- JWT auth (`backend/src/auth.js`). Demo accounts are `tom`/`tom4` and `jerry`/`jerry22`;
-  replace them before any public deployment.
-- Profile pictures upload to `POST /api/upload` and are stored in Postgres
-  (`stored_media`), served from `GET /api/media/:filename`.
+- YouJey is account-free: no registration, login, profiles, JWT or user database.
+- The app launches straight into the home feed; there is no auth gate to remove or bypass.
+- All endpoints are public. Never add auth screens or account tables back.
 
 ## Push (optional)
 
-- The app registers its FCM token and a stable `deviceId` at
-  `POST /api/devices/token`, and deactivates it on logout.
+- Push is local-only and optional; nothing is bound to a user account.
 - Android notifications use the `youjey-notifications` channel (created by the app).
   Payload extraction only accepts `youjey_notification` data messages.
 - Push is not needed for playback. See `docs/android-fcm-limitations.md`.
@@ -35,5 +33,4 @@ out of scope.
 
 - Never commit `google-services.json`, `.env`, `node_modules/` or build output.
 - Android package/application ID is `com.youjey`; app name is `YouJey`.
-- Prefer client-side caching before adding backend tables; the minimal schema is created
-  in `initDBMinimal()` in `backend/src/server.js`.
+- Prefer client-side caching; there is no backend database in the account-free app.
