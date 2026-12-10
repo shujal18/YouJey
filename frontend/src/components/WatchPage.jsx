@@ -43,7 +43,7 @@ function useWatchPage(videoId) {
 
     const vid = getVideoIdFromUrl();
     if (vid && (!video || video.videoId !== vid)) {
-      setVideo({ videoId: vid, title: '', channelTitle: '', durationSeconds: 0, thumbnailUrl: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` });
+      setVideo({ videoId: vid, title: '', channelTitle: '', durationSeconds: 0, thumbnailUrl: 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg' });
     }
   }, [videoId]);
 
@@ -190,7 +190,7 @@ const WatchPage = ({ initialVideoId }) => {
       {/* Header / metadata area */}
       <header style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px',
-        background: theme.panelHeader || theme.background, borderBottom: `1px solid ${theme.border || 'rgba(255,255,255,0.08)'}`,
+        background: theme.panelHeader || theme.background, borderBottom: '1px solid rgba(255,255,255,0.08)',
         color: theme.text,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -260,11 +260,11 @@ const WatchPage = ({ initialVideoId }) => {
         <div style={{
           width: '360px', minWidth: '360px', maxWidth: '360px', flexShrink: 0,
           background: theme.sidebarBg || theme.background,
-          overflowY: 'auto', borderLeft: `1px solid ${theme.border || 'rgba(255,255,255,0.08)'},
+          overflowY: 'auto', borderLeft: '1px solid rgba(255,255,255,0.08)',
         }}>
           <div style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px',
-            borderBottom: `1px solid ${theme.border || 'rgba(255,255,255,0.08)'}`,
+            borderBottom: '1px solid rgba(255,255,255,0.08)',
             background: theme.panelHeader || theme.background,
             color: theme.text,
           }}>
@@ -284,11 +284,11 @@ const WatchPage = ({ initialVideoId }) => {
               {related.map((v, i) => (
                 <div
                   key={v.videoId}
-                  style={{ cursor: 'pointer', padding: '8px 12px', borderBottom: `1px solid ${theme.border || 'rgba(255,255,255,0.08)'} }}
+                  style={{ cursor: 'pointer', padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}
                   onClick={() => onPlayRelated(v)}
                 >
                   <img
-                    src={v.thumbnailUrl || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`}
+                    src={v.thumbnailUrl || 'https://i.ytimg.com/vi/' + v.videoId + '/hqdefault.jpg'}
                     style={{ width: '100%', height: 72, objectFit: 'cover', borderRadius: 6 } }
                     alt={v.title}
                   />
