@@ -17,7 +17,7 @@ function fmtDuration(sec) {
 // URL routing: support /watch?v=VIDEO_ID and ?v=VIDEO_ID and back/forward
 // ---------------------------------------------------------------------------
 
-function useWatchPage(videoId) {
+function useWatchPage(initialVideoId) {
   const { theme } = useTheme();
   const [playing, setPlaying] = useState(false);
   const [video, setVideo] = useState(null);
@@ -26,8 +26,9 @@ function useWatchPage(videoId) {
   const [history, setHistory] = useState([]);
   const [historyIdx, setHistoryIdx] = useState(-1);
   const playerRef = useRef(null);
+  const mountedRef = useRef(false);
 
-  // Sync videoId from URL query string or history
+  // Sync videoId from URL query string or history on mount
   useEffect(() => {
     function getVideoIdFromUrl() {
       try {
@@ -38,14 +39,15 @@ function useWatchPage(videoId) {
         const m = window.location.pathname.match(/\/watch\/([a-zA-Z0-9_-]{11})/);
         if (m) return m[1];
       } catch (e) {}
-      return videoId;
+      return initialVideoId;
     }
 
+    // Run once on mount to capture the initial URL videoId
     const vid = getVideoIdFromUrl();
     if (vid && (!video || video.videoId !== vid)) {
       setVideo({ videoId: vid, title: '', channelTitle: '', durationSeconds: 0, thumbnailUrl: 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg' });
     }
-  }, [videoId]);
+  }, [initialVideoId]);
 
   // History sync: push state on navigate, replace on back/forward
   useEffect(() => {
@@ -144,12 +146,42 @@ function useWatchPage(videoId) {
     }
   }, [API]);
 
-  // initial load
+  // initial load - fetch related videos
   useEffect(() => {
     if (video && video.videoId) {
       loadRelated(video.videoId).catch(() => {});
     }
   }, [video, loadRelated]);
+
+  // ✅ FIX: Ensure player plays when video changes AND player is mounted
+  // This effect runs after the component mounts and whenever video/playing changes
+  useEffect(() => {
+    if (playerRef.current && playing && video && video.videoId) {
+      // Small delay to ensure player is fully initialized
+      const delay = mountedRef.current ? 0 : 100;
+      const timer = setTimeout(() => {
+        if (playerRef.current && playing && video && video.videoId) {
+          playerRef.current.play().catch(() => {});
+        }
+      }, delay);
+      return () => clearTimeout(timer);
+    }
+  }, [playing, video, videoId]);
+
+  // Track when player component mounts
+  useEffect(() => {
+    mountedRef.current = playerRef.current !== null;
+    // Reset after next cycle
+    const tid = setTimeout(() => { mountedRef.current = false; }, 2000);
+    return () => clearTimeout(tid);
+  }, [playerRef.current]);
+
+  // --- recommended video click handler ---
+  const onPlayRelated = useCallback((v) => {
+    setVideo(v);
+    setPlaying(true);
+    setHistoryIdx(-1); // new video, reset history stack forward
+  }, []);
 
   return {
     playing, setPlaying, video, setVideo, related, setRelated, nextVideo, setNextVideo,
@@ -221,19 +253,6 @@ const WatchPage = ({ initialVideoId }) => {
             <SlidersHorizontal size={18} />
           </button>
         </div>
-
-        {/* Mini-player button (top-right) */}
-        {playerRef.current && !fullscreen && !pipOn && (
-          <button
-            onClick={togglePip}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer', padding: 4,
-            }}
-            aria-label="Picture-in-picture"
-          >
-            {pipAvailable ? <PictureInPicture size={16} /> : <PictureInPicture2 size={16} />}
-          </button>
-        )}
       </header>
 
       {/* Main area: player left, recommendations right */}
@@ -318,13 +337,11 @@ const WatchPage = ({ initialVideoId }) => {
             Duration: {fmtDuration(video.durationSeconds)}
           </div>
         )}
-        {/* Expandable description - using stored snippet if available */}
         {video.description && (
           <div style={{ marginTop: 8, whiteSpace: 'pre-wrap', color: theme.textSecondary, fontSize: 13 }}>
             {video.description}
           </div>
         )}
-        {/* Subscribe / meta */}
         {video.viewCount !== undefined && (
           <div style={{ marginTop: 10, color: theme.textSecondary, fontSize: 12 }}>
             • {video.viewCount.toLocaleString()} views
