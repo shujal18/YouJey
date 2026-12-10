@@ -412,6 +412,29 @@ app.get('/api/yt/video/:videoId', async (req, res) => {
   }
 });
 
+app.get('/api/yt/captions/:videoId', async (req, res) => {
+  try {
+    const videoId = String(req.params.videoId || '');
+    if (!YTID.test(videoId)) return res.status(400).json({ error: 'Invalid video id' });
+    const wantsVtt = req.query.lang != null || req.query.index != null;
+    if (wantsVtt) {
+      const vtt = await yt.captionVtt(videoId, { lang: req.query.lang, index: req.query.index });
+      res.set('Content-Type', 'text/vtt; charset=utf-8');
+      res.set('Cache-Control', 'private, max-age=3600');
+      return res.send(vtt);
+    }
+    const tracks = await yt.captionTracks(videoId);
+    res.set('Cache-Control', 'private, max-age=600');
+    return res.json({ tracks });
+  } catch (e) {
+    console.error('yt:captions error', e.message);
+    if (req.query.lang != null || req.query.index != null) {
+      return res.status(502).json({ error: 'captions unavailable', detail: String(e.message).slice(0, 160) });
+    }
+    return res.json({ tracks: [] });
+  }
+});
+
 app.get('/api/yt/related/:videoId', async (req, res) => {
   try {
     const videoId = String(req.params.videoId || '');

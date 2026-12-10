@@ -820,6 +820,12 @@ async function videoInfo(videoId, token, skipCache = false) {
   meta.related = related.items;
   meta.nextToken = related.nextToken;
   meta.hasMore = related.hasMore;
+  // Never expose the signed timedtext URLs (they are IP-bound to the server);
+  // clients list tracks here and stream WEBVTT through /api/yt/captions.
+  meta.subtitles = (meta.subtitles || []).map((t, i) => ({
+    lang: t.lang || '',
+    name: t.name || t.lang || `Track ${i + 1}`,
+  }));
   return meta;
 }
 
@@ -850,6 +856,13 @@ function normalizeFormat(f) {
     audioQuality: f.audioQuality || '',
     audioSampleRate: f.audioSampleRate || '',
     audioChannels: f.audioChannels || 0,
+    // YouTube exposes alternate-language audio as extra adaptive audio formats,
+    // each tagged with the same `audioTrack.id`. Keep that metadata so the DASH
+    // manifest can emit one audio AdaptationSet per real track (dash.js then
+    // offers genuine track switching instead of a single merged stream).
+    audioTrackId: f.audioTrack && f.audioTrack.id != null ? String(f.audioTrack.id) : '',
+    audioTrackName: f.audioTrack && f.audioTrack.displayName ? String(f.audioTrack.displayName) : '',
+    audioIsDefault: !!(f.audioTrack && f.audioTrack.audioIsDefault),
     approxDurationMs: parseInt(f.approxDurationMs, 10) || 0,
     // Byte-range offsets for adaptive (single-file ISO-BMFF) formats; needed to
     // build a DASH MPD with SegmentBase (initialization + sidx index ranges).
@@ -976,6 +989,119 @@ async function playerInfo(videoId, skipCache = false) {
   return parsePlayerMeta(j, videoId);
 }
 
+// --- Captions -------------------------------------------------------------
+// YouTube's timedtext URLs are signed and IP-bound, so the browser cannot use
+// them directly. List the real tracks and stream WEBVTT through the backend.
+
+function timedTextUrl(baseUrl, fmt) {
+  try {
+    const u = new URL(baseUrl);
+    u.searchParams.set('fmt', fmt);
+    return u.toString();
+  } catch (e) {
+    return `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}fmt=${fmt}`;
+  }
+}
+
+function vttTime(ms) {
+  const s = Math.max(0, Number(ms) || 0);
+  const total = Math.floor(s / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const msec = Math.floor(s % 1000);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(msec).padStart(3, '0')}`;
+}
+
+function vttText(text) {
+  return String(text || '').replace(/\r/g, '').replace(/-->/g, '→');
+}
+
+function json3ToVtt(j) {
+  const events = Array.isArray(j && j.events) ? j.events : [];
+  const cues = [];
+  for (const ev of events) {
+    if (!Array.isArray(ev.segs)) continue;
+    const start = Number(ev.tStartMs) || 0;
+    const dur = Math.max(0, Number(ev.dDurationMs) || 0);
+    const text = ev.segs.map((s) => (s && s.utf8) || '').join('').replace(/\s+\n/g, '\n').trim();
+    if (!text) continue;
+    const end = start + (dur || 2000);
+    cues.push(`${vttTime(start)} --> ${vttTime(end)}\n${vttText(text)}`);
+  }
+  return `WEBVTT\n\n${cues.join('\n\n')}${cues.length ? '\n' : ''}`;
+}
+
+// srv3 XML is JSON3's sibling format; tolerate it if YouTube ignores fmt=json3.
+function srv3ToVtt(xml) {
+  const cues = [];
+  const re = /<p[^>]*\bt="(\d+)"[^>]*\bd="(\d+)"[^>]*>([\s\S]*?)<\/p>/g;
+  let m;
+  while ((m = re.exec(xml))) {
+    const start = Number(m[1]) || 0;
+    const dur = Math.max(0, Number(m[2]) || 0);
+    const text = String(m[3])
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
+      .trim();
+    if (!text) continue;
+    cues.push(`${vttTime(start)} --> ${vttTime(start + (dur || 2000))}\n${vttText(text)}`);
+  }
+  return cues.length ? `WEBVTT\n\n${cues.join('\n\n')}\n` : '';
+}
+
+async function captionTracks(videoId) {
+  const info = await playerInfo(videoId, false);
+  const out = [];
+  const seen = new Set();
+  (info.subtitles || []).forEach((t, i) => {
+    const lang = String(t.lang || '');
+    const label = String(t.name || lang || `Track ${i + 1}`);
+    const key = `${lang}|${label}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({
+      lang,
+      label,
+      url: `/api/yt/captions/${encodeURIComponent(videoId)}?index=${i}&lang=${encodeURIComponent(lang)}`,
+    });
+  });
+  return out;
+}
+
+async function captionVtt(videoId, opts = {}) {
+  const info = await playerInfo(videoId, false);
+  const tracks = info.subtitles || [];
+  const idx = Number.parseInt(opts.index, 10);
+  let track = Number.isInteger(idx) && idx >= 0 && idx < tracks.length ? tracks[idx] : null;
+  if (!track && opts.lang) track = tracks.find((t) => String(t.lang || '') === String(opts.lang)) || null;
+  if (!track) track = tracks[0] || null;
+  if (!track || !track.baseUrl) throw new Error('no captions for this video');
+
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 10000);
+  try {
+    const res = await fetch(timedTextUrl(track.baseUrl, 'json3'), {
+      headers: { 'User-Agent': UAS.WEB, Accept: '*/*' },
+      signal: ac.signal,
+    });
+    if (!res.ok) throw new Error(`timedtext status ${res.status}`);
+    const text = await res.text();
+    if (/^\s*WEBVTT/.test(text)) return text;
+    try {
+      return json3ToVtt(JSON.parse(text));
+    } catch (e) {
+      const vtt = srv3ToVtt(text);
+      if (vtt) return vtt;
+      throw new Error('unrecognized captions response');
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // --- DASH manifest (high-quality adaptive playback) -----------------------
 // YouTube never returns dashManifestUrl for VOD, and every client caps *muxed*
 // progressive streams at 360p. The only path to YouTube-like quality (>360p) is
@@ -1018,6 +1144,14 @@ function pickReps(fmts, preferCodec) {
   });
 }
 
+// YouTube audio track ids look like "en.4" / "en-US.2"; derive a DASH `lang`
+// attribute from the leading BCP-47-ish tag.
+function audioLangOf(id) {
+  const s = String(id || '').trim();
+  const m = s.match(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*/);
+  return m ? m[0] : 'und';
+}
+
 async function dashMpd(videoId, token) {
   const s = await playerStreams(videoId, false);
   if (s.status !== 'OK') {
@@ -1034,6 +1168,24 @@ async function dashMpd(videoId, token) {
     e.reason = 'no adaptive representations';
     throw e;
   }
+
+  // Group audio formats by their real YouTube audio track. A normal video has a
+  // single group; multi-language videos expose several, which we publish as
+  // separate AdaptationSets so the player can switch streams (not fake labels).
+  const audioGroups = new Map();
+  for (const f of audioReps) {
+    const key = f.audioTrackId || 'default';
+    let g = audioGroups.get(key);
+    if (!g) {
+      g = { id: key, name: f.audioTrackName || '', isDefault: false, reps: [] };
+      audioGroups.set(key, g);
+    }
+    if (f.audioTrackName && !g.name) g.name = f.audioTrackName;
+    if (f.audioIsDefault) g.isDefault = true;
+    g.reps.push(f);
+  }
+  const audioSets = Array.from(audioGroups.values())
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
 
   const all = [...s.formats, ...s.adaptiveFormats];
   const durationSec = Math.max(...all.map((f) => (f.approxDurationMs || 0) / 1000)) || 0;
@@ -1068,11 +1220,17 @@ async function dashMpd(videoId, token) {
     ...videoReps.map((f) => repLine(f, true)),
     `    </AdaptationSet>`,
   ].join('\n');
-  const audioSet = [
-    `    <AdaptationSet id="1" contentType="audio" mimeType="audio/mp4" startWithSAP="1">`,
-    ...audioReps.map((f) => repLine(f, false)),
-    `    </AdaptationSet>`,
-  ].join('\n');
+  const audioSet = audioSets.map((g, i) => {
+    const lang = audioLangOf(g.id);
+    const label = g.name || (lang !== 'und' ? lang.toUpperCase() : `Audio ${i + 1}`);
+    return [
+      `    <AdaptationSet id="${i + 1}" contentType="audio" mimeType="audio/mp4" startWithSAP="1" lang="${xmlEsc(lang)}">`,
+      `      <Label>${xmlEsc(label)}</Label>`,
+      g.isDefault ? `      <Role schemeIdUri="urn:mpeg:dash:role:2011" value="main"/>` : '',
+      ...g.reps.map((f) => repLine(f, false)),
+      `    </AdaptationSet>`,
+    ].filter(Boolean).join('\n');
+  }).join('\n');
 
   const mpd = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
@@ -1089,7 +1247,15 @@ async function dashMpd(videoId, token) {
     mpd,
     durationSec,
     videoRepresentations: videoReps.map((f) => ({ itag: f.itag, height: f.height, width: f.width, fps: f.fps, qualityLabel: f.qualityLabel, codecs: f.codecs, bitrate: f.bitrate || f.averageBitrate })),
-    audioRepresentations: audioReps.map((f) => ({ itag: f.itag, codecs: f.codecs, bitrate: f.bitrate || f.averageBitrate, audioQuality: f.audioQuality })),
+    audioRepresentations: audioSets.map((g) => ({
+      id: g.id,
+      label: g.name || audioLangOf(g.id),
+      lang: audioLangOf(g.id),
+      isDefault: g.isDefault,
+      itags: g.reps.map((f) => f.itag),
+      codecs: g.reps[0]?.codecs || '',
+      bitrate: Math.max(...g.reps.map((f) => f.bitrate || f.averageBitrate || 0)),
+    })),
   };
 }
 
@@ -1165,6 +1331,8 @@ module.exports = {
   playerInfo,
   playerStreams,
   dashMpd,
+  captionTracks,
+  captionVtt,
   sponsorSegments,
   dislikes,
   dearrow,

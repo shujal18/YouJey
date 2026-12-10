@@ -5,6 +5,7 @@ import { useTheme } from '../theme/ThemeContext';
 import YoutubePlayer from '../components/YoutubePlayer';
 import YoutubeBrowse, { addWatchHistory } from '../components/YoutubeBrowse';
 import DownloadMenu from '../components/DownloadMenu';
+import WatchPage from '../components/WatchPage';
 import SettingsScreen from './SettingsScreen';
 import ReelsScreen from './ReelsScreen';
 import { getRecommendationSeeds, getWatchedVideoIds } from '../services/recommendation';
@@ -100,7 +101,22 @@ function fmtDuration(sec) {
 }
 
 export default function HomeLayout() {
-  const [screen, setScreen] = useState('home');
+  const { theme } = useTheme();
+
+  // Derive videoId from URL query param ?v=VIDEO_ID
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlVideoId = urlParams.get('v');
+
+  // If we have a video ID in the URL, render the watch page;
+  // otherwise show the home feed.
+  if (urlVideoId) {
+    return (
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: theme.background, minHeight: '100vh' }}>
+        <WatchPage initialVideoId={urlVideoId} />
+      </div>
+    );
+  }
+
   const [refreshTick, setRefreshTick] = useState(0);
 
   if (screen === 'settings') {
@@ -124,71 +140,6 @@ export default function HomeLayout() {
 }
 
 const headerBtnStyle = { background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex', alignItems: 'center' };
-
-function WatchModal({ item, onClose, related, onNext }) {
-  const { theme } = useTheme();
-  const [showDownload, setShowDownload] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const vid = sanitizeVideoId(item.videoId);
-  const handleClose = useCallback(() => onClose(), [onClose]);
-
-  return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: 'rgba(8,5,14,0.72)', padding: 'clamp(8px, 2vw, 20px)',
-    }} onClick={handleClose}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          display: 'flex', flexDirection: 'column', background: theme.background, borderRadius: 14, overflow: 'hidden',
-          width: '100%', maxWidth: 980, maxHeight: 'clamp(88vh, 95vh, 100dvh)', boxShadow: theme.frameShadow,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', padding: '10px 12px', gap: 10, background: theme.panelHeader || theme.background, position: 'relative' }}>
-          <button onClick={handleClose} style={headerBtnStyle}><X size={22} color={theme.text} /></button>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: theme.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.title}</div>
-            <div style={{ fontSize: 12, color: theme.textSecondary }}>{item.channelTitle}</div>
-          </div>
-
-          <div style={{ position: 'relative' }}>
-            <button
-              onClick={() => setMenuOpen((o) => !o)}
-              style={{ width: 38, height: 38, borderRadius: 20, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', background: theme.panelBg, color: theme.text }}
-              aria-label="Video options"
-              title="Video options"
-            >
-              <MoreVertical size={18} />
-            </button>
-            {menuOpen && (
-              <div style={{ position: 'absolute', top: 50, right: 12, minWidth: 190, background: theme.panelBg, borderRadius: 12, overflow: 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', border: `1px solid ${theme.border}`, zIndex: 5 }}>
-                <button
-                  onClick={() => { setMenuOpen(false); if (vid) setShowDownload(true); }}
-                  disabled={!vid}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', border: 'none', cursor: vid ? 'pointer' : 'not-allowed', padding: '12px 14px', fontSize: 13, fontWeight: 600, background: 'transparent', color: theme.text, opacity: vid ? 1 : 0.5 }}
-                >
-                  <Download size={16} /> Download
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div style={{ background: '#000', width: '100%', position: 'relative' }}>
-          {vid ? (
-            <YoutubePlayer videoId={vid} poster={thumbnailUrlFor(item)} related={related} onNext={onNext} />
-          ) : (
-            <div style={{ color: theme.textSecondary, textAlign: 'center', padding: 30 }}>Video unavailable</div>
-          )}
-        </div>
-
-        {showDownload && vid && (
-          <DownloadMenu videoId={vid} title={item.title} onClose={() => setShowDownload(false)} />
-        )}
-      </div>
-    </div>
-  );
-}
 
 function CategoryChips({ category, onSelect, theme }) {
   return (
@@ -430,15 +381,18 @@ function YoutubeHomeScreenInner({ refreshTick = 0, onOpenSettings, onChangeToSho
 
   const openWatch = useCallback((v) => {
     addWatchHistory(v);
+    // Navigate to watch page via URL; the WatchPage reads ?v=VIDEO_ID
+    try {
+      const params = new URLSearchParams();
+      params.set('v', v.videoId);
+      const newUrl = `${window.location.pathname}?${params.toString()}`;
+      window.history.pushState({ videoId: v.videoId, playing: true }, '', newUrl);
+    } catch (e) {}
+    // Also update local state for immediate re-render while URL takes over
     setWatch(v);
   }, []);
 
   const openBrowseVideo = useCallback((v) => setWatch(v), []);
-  const openNext = useCallback((v) => {
-    addWatchHistory(v);
-    setWatch(v);
-  }, []);
-  const closeWatch = useCallback(() => setWatch(null), []);
   const openBrowse = useCallback((view) => { setBrowseView(view); setMode('browse'); }, []);
   const openSearch = useCallback(() => openBrowse('search'), [openBrowse]);
   const openLibrary = useCallback(() => openBrowse('library'), [openBrowse]);
@@ -474,9 +428,6 @@ function YoutubeHomeScreenInner({ refreshTick = 0, onOpenSettings, onChangeToSho
           onDownload={toggleSave}
           dlMap={dlMap}
         />
-        {!!watch && (
-          <WatchModal item={watch} onClose={closeWatch} related={videos} onNext={openNext} />
-        )}
       </div>
     );
   }
@@ -535,9 +486,6 @@ function YoutubeHomeScreenInner({ refreshTick = 0, onOpenSettings, onChangeToSho
         </div>
       )}
 
-      {!!watch && (
-        <WatchModal item={watch} onClose={closeWatch} related={videos} onNext={openNext} />
-      )}
     </div>
   );
 }
