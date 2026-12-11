@@ -2,14 +2,12 @@
 // in-surface Search / Library browser, the full player modal and Settings.
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../theme/ThemeContext';
-import YoutubePlayer from '../components/YoutubePlayer';
 import YoutubeBrowse, { addWatchHistory } from '../components/YoutubeBrowse';
-import DownloadMenu from '../components/DownloadMenu';
 import WatchPage from '../components/WatchPage';
 import SettingsScreen from './SettingsScreen';
 import ReelsScreen from './ReelsScreen';
 import { getRecommendationSeeds, getWatchedVideoIds } from '../services/recommendation';
-import { Bookmark, Check, Download, MoreVertical, PlaySquare, Search, Settings, X } from 'lucide-react';
+import { Bookmark, Check, ChevronLeft, Download, PlaySquare, Search, Settings } from 'lucide-react';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -100,40 +98,116 @@ function fmtDuration(sec) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 }
 
+const VIDEO_ID = /^[a-zA-Z0-9_-]{11}$/;
+
+function readRoute() {
+  if (typeof window === 'undefined') return { name: 'home' };
+  const params = new URLSearchParams(window.location.search);
+  // Any ?v= is a watch route, even an invalid one, so WatchPage can show its
+  // explicit "not a valid video link" error instead of silently going Home.
+  const v = params.get('v');
+  if (v !== null) return { name: 'watch', videoId: v };
+  const screen = params.get('screen');
+  if (screen === 'settings') return { name: 'settings' };
+  if (screen === 'shorts') return { name: 'shorts' };
+  if (screen === 'search') return { name: 'browse', view: 'search' };
+  if (screen === 'library') return { name: 'browse', view: 'library' };
+  return { name: 'home' };
+}
+
+function urlForRoute(route) {
+  const p = new URLSearchParams();
+  if (route.name === 'watch') p.set('v', route.videoId);
+  else if (route.name === 'settings') p.set('screen', 'settings');
+  else if (route.name === 'shorts') p.set('screen', 'shorts');
+  else if (route.name === 'browse') p.set('screen', route.view === 'library' ? 'library' : 'search');
+  const q = p.toString();
+  return `${window.location.pathname}${q ? `?${q}` : ''}`;
+}
+
 export default function HomeLayout() {
   const { theme } = useTheme();
+  // URL is the single source of truth for navigation. State mirrors it so
+  // pushState/popstate re-render without a full page reload.
+  const [route, setRoute] = useState(readRoute);
+  const [watchMeta, setWatchMeta] = useState(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const routeRef = useRef(route);
+  routeRef.current = route;
 
-  // Derive videoId from URL query param ?v=VIDEO_ID
-  const urlParams = new URLSearchParams(window.location.search);
-  const urlVideoId = urlParams.get('v');
+  useEffect(() => {
+    const onPop = (e) => {
+      const next = readRoute();
+      setRoute(next);
+      if (next.name === 'watch') {
+        const meta = e.state && e.state.youjeyMeta;
+        setWatchMeta(meta && meta.videoId === next.videoId ? meta : null);
+      } else {
+        setWatchMeta(null);
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
-  // If we have a video ID in the URL, render the watch page;
-  // otherwise show the home feed.
-  if (urlVideoId) {
+  const navigate = useCallback((nextRoute, meta) => {
+    const url = urlForRoute(nextRoute);
+    try {
+      window.history.pushState({ youjey: true, youjeyMeta: meta || null }, '', url);
+    } catch (e) {}
+    setWatchMeta(meta || null);
+    setRoute(nextRoute);
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }, []);
+
+  const goHome = useCallback(() => navigate({ name: 'home' }), [navigate]);
+
+  const openWatch = useCallback((video) => {
+    const v = typeof video === 'string' ? { videoId: video } : video;
+    if (!v || !VIDEO_ID.test(String(v.videoId || ''))) return;
+    addWatchHistory(v);
+    navigate({ name: 'watch', videoId: v.videoId }, v);
+  }, [navigate]);
+
+  const handleBack = useCallback(() => {
+    // Direct links have no in-app history entry; fall back to Home.
+    if (window.history.state && window.history.state.youjey) window.history.back();
+    else goHome();
+  }, [goHome]);
+
+  if (route.name === 'watch') {
     return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: theme.background, minHeight: '100vh' }}>
-        <WatchPage initialVideoId={urlVideoId} />
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: theme.background, minHeight: '100vh' }}>
+        <WatchPage
+          key={route.videoId}
+          videoId={route.videoId}
+          initialVideo={watchMeta}
+          onBack={handleBack}
+          onNavigate={openWatch}
+        />
       </div>
     );
   }
 
-  const [refreshTick, setRefreshTick] = useState(0);
-
-  if (screen === 'settings') {
-    return <SettingsScreen onBack={() => setScreen('home')} />;
+  if (route.name === 'settings') {
+    return <SettingsScreen onBack={goHome} />;
   }
 
-  if (screen === 'shorts') {
-    return <ReelsScreen refreshTick={refreshTick} onBack={() => setScreen('home')} />;
+  if (route.name === 'shorts') {
+    return <ReelsScreen refreshTick={refreshTick} onBack={goHome} />;
   }
 
   return (
     <YoutubeHomeScreenInner
       refreshTick={refreshTick}
-      onOpenSettings={() => setScreen('settings')}
+      browseView={route.name === 'browse' ? route.view : null}
+      onOpenWatch={openWatch}
+      onOpenBrowse={(view) => navigate({ name: 'browse', view })}
+      onCloseBrowse={goHome}
+      onOpenSettings={() => navigate({ name: 'settings' })}
       onChangeToShorts={() => {
         setRefreshTick((n) => n + 1);
-        setScreen('shorts');
+        navigate({ name: 'shorts' });
       }}
     />
   );
@@ -208,7 +282,7 @@ const FeedCard = memo(function FeedCard({ video, isSaved, onOpen, onToggleSave, 
   );
 });
 
-function YoutubeHomeScreenInner({ refreshTick = 0, onOpenSettings, onChangeToShorts }) {
+function YoutubeHomeScreenInner({ refreshTick = 0, browseView = null, onOpenWatch, onOpenBrowse, onCloseBrowse, onOpenSettings, onChangeToShorts }) {
   const { theme } = useTheme();
   const [category, setCategory] = useState('recommended');
   const [videos, setVideos] = useState([]);
@@ -216,9 +290,6 @@ function YoutubeHomeScreenInner({ refreshTick = 0, onOpenSettings, onChangeToSho
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
-  const [watch, setWatch] = useState(null);
-  const [mode, setMode] = useState('home');
-  const [browseView, setBrowseView] = useState('search');
   const [shortsStrip, setShortsStrip] = useState([]);
   const [saved, setSaved] = useState(getSaved);
   const nextPageTokenRef = useRef(null);
@@ -380,22 +451,11 @@ function YoutubeHomeScreenInner({ refreshTick = 0, onOpenSettings, onChangeToSho
   }, []);
 
   const openWatch = useCallback((v) => {
-    addWatchHistory(v);
-    // Navigate to watch page via URL; the WatchPage reads ?v=VIDEO_ID
-    try {
-      const params = new URLSearchParams();
-      params.set('v', v.videoId);
-      const newUrl = `${window.location.pathname}?${params.toString()}`;
-      window.history.pushState({ videoId: v.videoId, playing: true }, '', newUrl);
-    } catch (e) {}
-    // Also update local state for immediate re-render while URL takes over
-    setWatch(v);
-  }, []);
+    if (onOpenWatch) onOpenWatch(v);
+  }, [onOpenWatch]);
 
-  const openBrowseVideo = useCallback((v) => setWatch(v), []);
-  const openBrowse = useCallback((view) => { setBrowseView(view); setMode('browse'); }, []);
-  const openSearch = useCallback(() => openBrowse('search'), [openBrowse]);
-  const openLibrary = useCallback(() => openBrowse('library'), [openBrowse]);
+  const openSearch = useCallback(() => { if (onOpenBrowse) onOpenBrowse('search'); }, [onOpenBrowse]);
+  const openLibrary = useCallback(() => { if (onOpenBrowse) onOpenBrowse('library'); }, [onOpenBrowse]);
 
   const loadMore = useCallback(() => {
     if (loadMoreInFlightRef.current || !hasMore || loadingMore || loading) return;
@@ -418,16 +478,26 @@ function YoutubeHomeScreenInner({ refreshTick = 0, onOpenSettings, onChangeToSho
 
   const retry = useCallback(() => fetchPage(category, null, { replace: true }), [category, fetchPage]);
 
-  if (mode !== 'home') {
+  if (browseView) {
     return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: theme.background, padding: '10px 14px' }}>
-        <YoutubeBrowse
-          key={browseView}
-          initialView={browseView}
-          onPlay={openBrowseVideo}
-          onDownload={toggleSave}
-          dlMap={dlMap}
-        />
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: theme.background }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px' }}>
+          <button onClick={onCloseBrowse} aria-label="Back to home" title="Back to home" style={{ ...headerBtnStyle }}>
+            <ChevronLeft size={22} color={theme.primary} />
+          </button>
+          <span style={{ fontSize: 16, fontWeight: 800, color: theme.text }}>
+            {browseView === 'library' ? 'Library' : 'Search'}
+          </span>
+        </div>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: '0 14px' }}>
+          <YoutubeBrowse
+            key={browseView}
+            initialView={browseView}
+            onPlay={openWatch}
+            onDownload={toggleSave}
+            dlMap={dlMap}
+          />
+        </div>
       </div>
     );
   }

@@ -191,6 +191,7 @@ export default function YoutubePlayer({
   const [audioTracks, setAudioTracks] = useState([]);
   const [audioTrackId, setAudioTrackId] = useState('');
   const [textTracks, setTextTracks] = useState([]);
+  const [captionTracks, setCaptionTracks] = useState([]);
   const [selectedCaption, setSelectedCaption] = useState('');
   const [buffered, setBuffered] = useState([]);
   const [dragging, setDragging] = useState(false);
@@ -211,7 +212,7 @@ export default function YoutubePlayer({
     state, useEmbed, playing, showControls, settingsOpen, dragging, dragTime,
     buffering, locked, fullscreen, rate, volume, muted, duration, currentTime,
     brightness, sleepEnd, autoNext, nextCandidate, nextCount, pipOn, zoom, level, levels, currentQuality,
-    audioTracks, selectedCaption, textTracks, videoId, controls, reduced,
+    audioTracks, selectedCaption, textTracks, videoId, controls, reduced, fallback,
     onNext, onEnded, onError, onUserAction, onController,
   };
 
@@ -295,6 +296,30 @@ export default function YoutubePlayer({
     lastBufferedRef.current = '';
   }, [videoId]);
 
+  // Real captions: the browser cannot use YouTube's signed timedtext URLs, so we
+  // list the genuine tracks and load WEBVTT from our backend proxy.
+  useEffect(() => {
+    if (!videoId) return undefined;
+    let cancelled = false;
+    setCaptionTracks([]);
+    setTextTracks([]);
+    setSelectedCaption('');
+    fetch(`${API}/api/yt/captions/${videoId}`)
+      .then((r) => (r.ok ? r.json() : { tracks: [] }))
+      .then((data) => {
+        if (cancelled) return;
+        const tracks = (data && Array.isArray(data.tracks) ? data.tracks : [])
+          .filter((t) => t && t.lang)
+          .map((t) => ({ lang: t.lang, name: t.name || t.label || t.lang }));
+        setCaptionTracks(tracks);
+        setTextTracks(tracks.map((t, i) => ({ id: String(i), label: t.name || t.lang, lang: t.lang })));
+      })
+      .catch(() => {
+        if (!cancelled) { setCaptionTracks([]); setTextTracks([]); }
+      });
+    return () => { cancelled = true; };
+  }, [videoId]);
+
   useEffect(() => {
     setPipAvailable(typeof document !== 'undefined' && !!document.pictureInPictureEnabled && typeof HTMLVideoElement !== 'undefined' && !!HTMLVideoElement.prototype.requestPictureInPicture);
   }, []);
@@ -368,11 +393,6 @@ export default function YoutubePlayer({
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !videoId) return;
-    if (embedFallback && videoId && nativeRetryFor !== videoId) {
-      setUseEmbed(true);
-      setState('ready');
-      return;
-    }
     let cancelled = false;
     let player = null;
     let settled = false;
@@ -388,7 +408,7 @@ export default function YoutubePlayer({
         setUseEmbed(true);
         setState('ready');
       }
-    }, 10000);
+    }, 25000);
 
     setState('loading');
     setErrMsg('');
@@ -441,7 +461,25 @@ export default function YoutubePlayer({
           .sort((a, b) => (b.height || 0) - (a.height || 0));
         if (!prog.length) { fail(data.reason || data.error || 'No playable stream'); return; }
         settle();
+        // Progressive sources have no DASH representations, but they do have
+        // real heights; publish those as switchable qualities (reload at the
+        // chosen itag) instead of pretending quality is unavailable.
+        const seenHeights = new Set();
+        const progLevels = [];
+        prog.forEach((f, i) => {
+          const h = Number(f.height) || 0;
+          if (!h || seenHeights.has(h)) return;
+          seenHeights.add(h);
+          progLevels.push({ index: i, height: h, width: f.width || 0, bitrate: f.bitrate || 0, itag: f.itag });
+        });
+        setLevels(progLevels);
         setProgItag(prog[0].itag);
+        setLevel(progLevels.length ? progLevels[0].index : -1);
+        const wanted = readLS(LS_QUALITY, 'auto');
+        if (wanted !== 'auto') {
+          const match = progLevels.find((l) => String(l.height) === String(wanted));
+          if (match) { setLevel(match.index); setProgItag(match.itag); }
+        }
         setFallback(true);
         setState('ready');
       } catch (e) {
@@ -486,10 +524,17 @@ export default function YoutubePlayer({
           settle();
           try {
             const reps = player.getRepresentationsByType('video') || [];
-            const found = reps
-              .map((r, i) => ({ index: i, height: r.height || 0, width: r.width || 0, bitrate: r.bandwidth || 0 }))
-              .filter((r) => r.height > 0)
-              .sort((a, b) => b.height - a.height);
+            const byHeight = new Map();
+            reps.forEach((r, i) => {
+              const h = Number(r.height) || 0;
+              if (!h) return;
+              const cur = byHeight.get(h);
+              const bw = r.bandwidth || 0;
+              if (!cur || bw > cur.bitrate) {
+                byHeight.set(h, { index: i, height: h, width: r.width || 0, bitrate: bw });
+              }
+            });
+            const found = [...byHeight.values()].sort((a, b) => b.height - a.height);
             setLevels(found);
             const wanted = readLS(LS_QUALITY, 'auto');
             if (wanted !== 'auto') {
@@ -503,21 +548,25 @@ export default function YoutubePlayer({
           } catch (e) { setLevels([]); }
           try {
             const tracks = player.getTracksFor('audio') || [];
-            const found = tracks
-              .map((t, i) => ({ id: String(t.id || i), label: t.lang || t.id || `Audio ${i + 1}` }))
-              .filter((t, i, arr) => arr.findIndex((x) => x.id === t.id) === i);
+            const seen = new Set();
+            const found = [];
+            tracks.forEach((t, i) => {
+              const id = String(t.id != null ? t.id : i);
+              if (seen.has(id)) return;
+              seen.add(id);
+              const lang = String(t.lang || '').trim();
+              const label = (lang && lang !== 'und' && lang !== 'def')
+                ? lang.toUpperCase()
+                : (tracks.length > 1 ? `Audio ${i + 1}` : 'Original audio');
+              found.push({ id, label });
+            });
             setAudioTracks(found);
             const current = player.getCurrentTrackFor('audio');
-            setAudioTrackId(current ? String(current.id || found[0]?.id || '') : String(found[0]?.id || ''));
+            setAudioTrackId(current ? String(current.id != null ? current.id : found[0]?.id || '') : String(found[0]?.id || ''));
           } catch (e) { setAudioTracks([]); }
-          try {
-            const found = (player.getTextTracks() || []).map((t, i) => ({
-              id: `${i}`,
-              label: t.label || t.lang || `Captions ${i + 1}`,
-              lang: t.lang || '',
-            }));
-            setTextTracks(found);
-          } catch (e) { setTextTracks([]); }
+          // Captions are NOT DASH streams here (the MPD carries video/audio
+          // only); they come from the backend WebVTT <track> elements. Do not
+          // overwrite that list with dash.js's empty text-track list.
           setState('ready');
           if (autoPlay) video.play().catch(() => {});
         });
@@ -577,10 +626,30 @@ export default function YoutubePlayer({
   }, [state, useEmbed, rate]);
 
   const chooseLevel = useCallback((next) => {
+    setSettingsOpen(false);
+    const found = latest.current.levels.find((l) => l.index === Number(next));
+
+    // Progressive fallback: switch by reloading the same <video> at the chosen
+    // itag, restoring the current position afterwards.
+    if (latest.current.fallback) {
+      const target = Number(next) < 0 ? (latest.current.levels[0] || null) : (found || null);
+      const v = videoRef.current;
+      if (v && v.currentTime > 0) resumeAtRef.current = v.currentTime;
+      restoredRef.current = false;
+      if (target) {
+        setLevel(target.index);
+        setProgItag(target.itag);
+        writeLS(LS_QUALITY, target.height);
+      } else {
+        setLevel(-1);
+        writeLS(LS_QUALITY, 'auto');
+      }
+      wake();
+      return;
+    }
+
     const idx = Number(next);
     setLevel(idx);
-    setSettingsOpen(false);
-    const found = latest.current.levels.find((l) => l.index === idx);
     writeLS(LS_QUALITY, idx < 0 || !found ? 'auto' : found.height);
     const player = dashRef.current;
     if (!player) return;
@@ -607,24 +676,36 @@ export default function YoutubePlayer({
     wake();
   }, [showToast, wake]);
 
+  const applyCaptionMode = useCallback((id) => {
+    const v = videoRef.current;
+    if (!v || !v.textTracks) return;
+    Array.from(v.textTracks).forEach((t, i) => {
+      try { t.mode = String(i) === String(id) ? 'showing' : 'disabled'; } catch (e) {}
+    });
+  }, []);
+
   const chooseCaption = useCallback((id) => {
     const next = selectedCaption === id ? '' : id;
     setSelectedCaption(next);
-    const v = videoRef.current;
-    if (v && v.textTracks) {
-      Array.from(v.textTracks).forEach((t, i) => {
-        try { t.mode = (`native-${i}` === next || t.language === next || t.label === next) ? 'showing' : 'hidden'; } catch (e) {}
-      });
-    }
+    applyCaptionMode(next);
     const player = dashRef.current;
     if (player && typeof player.setTextTrack === 'function') {
       try {
-        const idx = (player.getTextTracks() || []).findIndex((t, i) => `${i}` === id || t.lang === id);
+        const idx = (player.getTextTracks() || []).findIndex((t, i) => `${i}` === next);
         player.setTextTrack(next ? idx : -1);
       } catch (e) {}
     }
     wake();
-  }, [selectedCaption, wake]);
+  }, [selectedCaption, applyCaptionMode, wake]);
+
+  // Tracks are created asynchronously by the browser after <track> children are
+  // attached; re-apply the chosen mode whenever the list or playback state changes.
+  useEffect(() => {
+    if (!selectedCaption) return undefined;
+    applyCaptionMode(selectedCaption);
+    const t = setTimeout(() => applyCaptionMode(selectedCaption), 300);
+    return () => clearTimeout(t);
+  }, [selectedCaption, captionTracks, state, useEmbed, applyCaptionMode]);
 
   const setSleep = useCallback((value) => {
     if (value == null) {
@@ -729,13 +810,6 @@ export default function YoutubePlayer({
         try { video.currentTime = resumeAtRef.current; } catch (e) {}
         showToast(`Resumed at ${fmtTime(resumeAtRef.current)}`);
       }
-      const found = [];
-      if (video.textTracks) {
-        Array.from(video.textTracks).forEach((t, i) => {
-          found.push({ id: `native-${i}`, label: t.label || t.language || `Captions ${i + 1}`, lang: t.language || '' });
-        });
-      }
-      if (found.length) setTextTracks((prev) => (prev.length ? prev : found));
     };
     const onPlay = () => { endedFiredRef.current = false; setPlaying(true); setBuffering(false); wake(); };
     const onPause = () => { setPlaying(false); setShowControls(true); persistResume(true); wake(); };
@@ -1224,7 +1298,17 @@ export default function YoutubePlayer({
           else { setState('error'); setErrMsg('Playback failed. Check your connection and retry.'); if (onErrorRef.current) onErrorRef.current(new Error('Playback failed')); }
         } : undefined}
         style={{ width: '100%', height: '100%', objectFit: fill ? 'contain' : 'cover', background: '#000', display: useEmbed ? 'none' : 'block', transform: `scale(${zoom})`, transition: reduced ? 'none' : 'transform 180ms ease-out' }}
-      />
+      >
+        {captionTracks.map((t, i) => (
+          <track
+            key={`${t.lang}-${i}`}
+            kind="captions"
+            src={`${API}/api/yt/captions/${videoId}?lang=${encodeURIComponent(t.lang)}&index=${i}`}
+            srcLang={t.lang || 'und'}
+            label={t.name || t.lang || `Captions ${i + 1}`}
+          />
+        ))}
+      </video>
       {useEmbed && (
         <YouTubeEmbed
           videoId={videoId}

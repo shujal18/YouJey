@@ -6,6 +6,7 @@ const { fcmEnabled } = require('./fcm');
 const shortsFeed = require('./shortsFeed');
 const path = require('path');
 const os = require('os');
+const { Readable } = require('stream');
 
 const app = express();
 const server = http.createServer(app);
@@ -789,17 +790,51 @@ app.get('/api/yt/media/:videoId', mediaAuth, async (req, res) => {
     return res.status(502).json({ error: 'no playable stream' });
   };
 
-  // A download request. Progressive formats stream straight through; adaptive
-  // (HD video-only / audio-only) formats are pulled in bounded chunks and, for
-  // video, remuxed with the best audio track.
+  // Resolve the requested representation. Playback prefetches fast from
+  // innertube, falling back to yt-dlp when signatures are gated.
   try {
-    const streams = await downloadFormat(streams, fmt);
-    if (typeof streams === 'object' && streams.error) return streams;
-    // streams is the result of downloadFormat which handles everything
-    return streams;
+    let streams = null;
+    try {
+      const s = await yt.playerStreams(videoId, req.query.refresh === 'true');
+      if (s && s.status === 'OK' && (
+        (s.formats && s.formats.length) || (s.adaptiveFormats && s.adaptiveFormats.length)
+      )) streams = s;
+    } catch (e) { /* fall through to yt-dlp */ }
+    if (!streams) streams = await ytdlpStreams(videoId);
+
+    const fmt = pickFormat(streams, itag, maxHeight);
+    if (!fmt || !fmt.url) return res.status(502).json({ error: 'no playable stream' });
+
+    if (download || wantMux) return await downloadFormat(streams, fmt);
+
+    // Playback proxy. Forward the browser's Range header so <video>/dash.js can
+    // seek, and pass through 206 + Content-Range untouched.
+    const headers = { 'User-Agent': YT_UA, Accept: '*/*' };
+    if (req.headers.range) headers.Range = req.headers.range;
+    const upstream = await fetch(fmt.url, { headers });
+    if (!upstream.ok && upstream.status !== 206) {
+      try { await upstream.body?.cancel?.(); } catch (e) {}
+      const status = upstream.status === 403 || upstream.status === 410 ? upstream.status : 502;
+      return res.status(status).json({ error: 'upstream error', status: upstream.status });
+    }
+    res.status(upstream.status === 206 ? 206 : 200);
+    res.set('Accept-Ranges', 'bytes');
+    res.set('Content-Type', fmt.mimeType || 'video/mp4');
+    res.set('Cache-Control', 'private, max-age=1800');
+    const cl = upstream.headers.get('content-length');
+    const cr = upstream.headers.get('content-range');
+    if (cl) res.set('Content-Length', cl);
+    if (cr) res.set('Content-Range', cr);
+    if (req.method === 'HEAD') {
+      try { await upstream.body?.cancel?.(); } catch (e) {}
+      return res.end();
+    }
+    const nodeStream = Readable.fromWeb(upstream.body);
+    nodeStream.on('error', () => { try { res.destroy(); } catch (e) {} });
+    return nodeStream.pipe(res);
   } catch (e) {
     console.error('yt:media error', e.message);
-    return res.status(502).json({ error: 'download failed', detail: String(e.message).slice(0, 120) });
+    return res.status(502).json({ error: 'media unavailable', detail: String(e.message).slice(0, 120) });
   }
 });
 
@@ -810,10 +845,13 @@ app.get('/api/yt/dash/:videoId', async (req, res) => {
   const videoId = String(req.params.videoId || '');
   if (!YTID.test(videoId)) return res.status(400).json({ error: 'Invalid video id' });
   try {
-    const mpd = await yt.dashMpd(videoId, null);
-    res.set('Content-Type', 'application/dash+xml');
+    const result = await yt.dashMpd(videoId, null);
+    // dashMpd returns { mpd, ...metadata }; the route must serve the XML itself.
+    const xml = typeof result === 'string' ? result : (result && result.mpd) || '';
+    if (!xml) return res.status(502).json({ error: 'dash unavailable' });
+    res.set('Content-Type', 'application/dash+xml; charset=utf-8');
     res.set('Cache-Control', 'private, max-age=300');
-    res.send(mpd);
+    res.send(xml);
   } catch (e) {
     console.error('yt:dash error', e.message);
     res.status(502).json({ error: 'dash unavailable', detail: String(e.message).slice(0, 200) });
